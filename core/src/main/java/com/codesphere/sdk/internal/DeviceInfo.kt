@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.PackageInfoCompat
 import com.codesphere.sdk.BuildConfig
 import kotlinx.serialization.json.JsonObject
@@ -71,7 +70,6 @@ internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
         text("manufacturer", Build.MANUFACTURER, 60)
         text("locale", Locale.getDefault().toLanguageTag(), 20)
         text("timezone", TimeZone.getDefault().id, 40)
-        put("push_enabled", NotificationManagerCompat.from(app).areNotificationsEnabled())
     }
 
     val userAgent: String

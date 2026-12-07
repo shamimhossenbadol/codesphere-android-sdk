@@ -1,6 +1,7 @@
 package com.codesphere.sdk
 
 import com.codesphere.sdk.api.RetryPolicy
+import com.codesphere.sdk.push.PushConfig
 import okhttp3.OkHttpClient
 
 /**
@@ -11,6 +12,7 @@ import okhttp3.OkHttpClient
  * @param httpClient optional base client (your interceptors, certificate pinning); the SDK derives its own from it.
  * @param retry retries for [Codesphere.api] calls; the launch call always retries until it succeeds.
  * @param logger where the SDK logs; [CodesphereLogger.Silent] by default.
+ * @param push push notification settings ([PushConfig]).
  */
 public class CodesphereConfig(
     public val apiKey: String,
@@ -18,6 +20,7 @@ public class CodesphereConfig(
     public val httpClient: OkHttpClient? = null,
     public val retry: RetryPolicy = RetryPolicy.Interactive,
     public val logger: CodesphereLogger = CodesphereLogger.Silent,
+    public val push: PushConfig = PushConfig(),
 ) {
     init {
         require(apiKey.isNotBlank()) { "Codesphere: apiKey is empty. Copy it from the console (Apps → your app)." }

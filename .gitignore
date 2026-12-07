@@ -7,3 +7,6 @@ local.properties
 .DS_Store
 captures/
 .cxx/
+
+# Firebase config for the sample (each developer uses their own project)
+sample/google-services.json

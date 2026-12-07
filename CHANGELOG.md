@@ -2,6 +2,24 @@
 
 ## Unreleased (0.1.0)
 
+### Milestone 4: push and notifications
+
+- `Codesphere.push`: FCM token sent with every launch and, between launches, a new token or a permission
+  change once through `PUT /device/push`; topics follow `config.topics` (made again for a new token);
+  `general` channel (English/Bangla name, the app's own channel kept); `requestPermission(activity)` for
+  Android 13+; `notificationsEnabled`, `token`, `needsPermission`, `isAvailable`.
+- Pushes that arrive while the app is open are shown by the SDK (image when it loads in time); taps on
+  any Codesphere push are reported as `notifications_opened` once, and the deep link opens in the app
+  (or the browser for web links), or in `PushConfig.onOpen`.
+- `CodespherePushService` merged into the app; `push.onNewToken` / `push.handle(message)` for apps with
+  their own service. Without Firebase in the app, push stays off and everything else works.
+- `Codesphere.notifications`: `page(before)` for the in-app list, `unread` count, `markRead`,
+  `markAllRead`, `open(activity, item)`; reads are reported with the next launch, never as extra calls.
+- Queue: engagement (reads, taps, promotion views) rides under the same `batch_id` as events, within the
+  server's caps, survives a 413, and is still sent when analytics is off.
+- New dependencies: Firebase Messaging 26.0.2, AndroidX Activity 1.13.0.
+- Sample: push state, permission button and the in-app list; Firebase only when `sample/google-services.json` exists.
+
 ### Milestone 3: accounts
 
 - `Codesphere.auth`: `signUp`, `logIn` (with the `NeedsProfile` step for a first sign-in to this app),

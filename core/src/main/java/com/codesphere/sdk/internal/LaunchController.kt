@@ -89,13 +89,15 @@ internal class LaunchController(
         }
     }
 
+    /** True when this return to the foreground starts a launch call. */
     @Synchronized
-    fun onForeground() {
+    fun onForeground(): Boolean {
         inForeground = true
         val wentAt = backgroundedAt
         backgroundedAt = null
         val due = !succeededThisProcess || (wentAt != null && now() - wentAt >= RELAUNCH_AFTER_MILLIS)
         if (due) run()
+        return due
     }
 
     @Synchronized

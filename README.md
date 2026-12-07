@@ -3,12 +3,12 @@
 One library every Codesphere app adds in a few lines. It talks to the Codesphere Console so that no app
 rewrites headers, retries, launch handling, update prompts, accounts, push or analytics again.
 
-- **`core`**: no UI. The API client, launch payload, update policy, analytics, accounts (next:
-  push, notifications, promotions, more apps).
+- **`core`**: no UI. The API client, launch payload, update policy, analytics, accounts, push and
+  the in-app notification list (next: promotions, more apps).
 - **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
   with soft spring motion. Each piece can be replaced by your own design.
 
-Status: **0.1.0 in progress, milestones 1–3 of 7 done** (core client, launch, update policy, update UI, analytics, accounts).
+Status: **0.1.0 in progress, milestones 1–4 of 7 done** (core client, launch, update policy, update UI, analytics, accounts, push and notifications).
 The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
 
 ## Install
@@ -133,6 +133,56 @@ Codesphere.auth.deleteAccount(password)
   per field, so forms can show errors before sending.
 - Email and password length (8–128) are checked on the phone first; 429 is returned at once with
   `retryAfterSeconds` so the UI can say when to try again.
+
+## Push and notifications
+
+Add Firebase to the app (the `com.google.gms.google-services` plugin and the app's
+`google-services.json` from the console's Firebase project). The SDK then:
+
+- sends the FCM token and the permission state with every launch, and a new token or a permission
+  change between launches once (`PUT /device/push`);
+- subscribes to the console's topics (`all`, `app_<slug>`) and follows changes;
+- creates the `general` channel (create it yourself before `init` to choose its name and importance);
+- shows Codesphere pushes that arrive while the app is open (the system shows them in the background);
+- reports each tap once (`notifications_opened`, with the next launch) and opens the deep link: in
+  your app first (an activity with a matching `VIEW` intent filter), else the browser for web links.
+
+```kotlin
+// Android 13+: ask when it makes sense in your app (returns whether notifications can be shown).
+if (Codesphere.push.needsPermission) Codesphere.push.requestPermission(activity)
+
+Codesphere.init(this, CodesphereConfig(
+    apiKey = BuildConfig.CODESPHERE_KEY,
+    push = PushConfig(
+        smallIcon = R.drawable.ic_notification,           // monochrome status-bar icon
+        onOpen = { activity, link -> router.open(link) },  // optional: your own deep-link routing
+    ),
+))
+```
+
+Set the same icon for notifications the system shows:
+`<meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />`.
+
+Already have a `FirebaseMessagingService`? Only one receives messages: remove the SDK's with
+`<service android:name="com.codesphere.sdk.push.CodespherePushService" tools:node="remove" />` and call
+`Codesphere.push.onNewToken(token)` and `Codesphere.push.handle(message)` from yours (`handle` returns
+false for pushes that are not Codesphere's). Without Firebase, push stays off (logged) and the rest works.
+
+### In-app list
+
+```kotlin
+val unread by Codesphere.notifications.unread.collectAsStateWithLifecycle()
+
+when (val r = Codesphere.notifications.page(before = null)) {  // newest 20; pass nextBefore for more
+    is ApiResult.Ok -> show(r.data.items, r.data.nextBefore)
+    is ApiResult.Err -> showError(r.error)
+}
+Codesphere.notifications.open(activity, item)  // marks it read, opens its deep link
+Codesphere.notifications.markAllRead()
+```
+
+Reads are kept on the phone and sent with the next launch (no extra request); `unread` and the items
+of later pages count them at once. They are sent even when analytics is off.
 
 ## Update UI (`ui`)
 

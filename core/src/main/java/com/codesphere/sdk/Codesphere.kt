@@ -1,6 +1,10 @@
 package com.codesphere.sdk
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -23,7 +27,17 @@ import com.codesphere.sdk.internal.HttpEngine
 import com.codesphere.sdk.internal.LaunchController
 import com.codesphere.sdk.internal.SdkFiles
 import com.codesphere.sdk.internal.ServerClock
+import com.codesphere.sdk.launch.LaunchPayload
 import com.codesphere.sdk.launch.LaunchState
+import com.codesphere.sdk.launch.payloadOrNull
+import com.codesphere.sdk.internal.DeepLinks
+import com.codesphere.sdk.internal.FirebasePlatform
+import com.codesphere.sdk.internal.NotificationPoster
+import com.codesphere.sdk.internal.PushController
+import com.codesphere.sdk.internal.PushOpenActivity
+import com.codesphere.sdk.internal.PushOpens
+import com.codesphere.sdk.push.CodesphereNotifications
+import com.codesphere.sdk.push.CodespherePush
 import com.codesphere.sdk.launch.UpdatePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +96,16 @@ public object Codesphere {
     /** Accounts: sign-up, login, profile, passwords, sign-out, account deletion. */
     public val auth: CodesphereAuth get() = require().auth
 
+    /** Push: token sync, topics, permission, taps. Automatic once Firebase is set up in the app. */
+    public val push: CodespherePush get() = require().push
+
+    /** The in-app notification list, unread count and read state. */
+    public val notifications: CodesphereNotifications get() = require().notifications
+
+    /** A tap on a notification the SDK showed itself; true when a deep link was opened. */
+    internal fun handleOwnPushTap(activity: Activity, intent: Intent?): Boolean =
+        instance?.pushOpens?.handleOwnTap(activity, intent) ?: false
+
     /** This install's id (`X-Install-Id`). */
     public val installId: String get() = require().device.installId
 
@@ -105,7 +129,8 @@ public object Codesphere {
 
     /**
      * Analytics on or off for this install (default on), saved on the phone. Turning it off drops the
-     * queued events and stops recording events and sessions; launch calls still happen.
+     * queued events and stops recording events and sessions; launch calls still happen, and so do the
+     * reports the app needs to work (notification reads and taps, promotion views).
      */
     public var analyticsEnabled: Boolean
         get() = require().analyticsEnabled
@@ -142,7 +167,7 @@ public object Codesphere {
             set(value) {
                 if (value == analyticsEnabled) return
                 prefs.putString(KEY_ANALYTICS_OFF, if (value) null else "1")
-                if (!value) scope.launch(serial) { queue.clear(); queue.flush() }
+                if (!value) scope.launch(serial) { queue.clearAnalytics(); queue.flush() }
             }
 
         fun track(name: String, props: Map<String, Any?>): Boolean {
@@ -159,16 +184,18 @@ public object Codesphere {
             }
         }
 
+        private val client: OkHttpClient = (config.httpClient?.newBuilder() ?: OkHttpClient.Builder())
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(40, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().header("User-Agent", device.userAgent).build())
+            }
+            .build()
+
         private val engine = HttpEngine(
-            client = (config.httpClient?.newBuilder() ?: OkHttpClient.Builder())
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .writeTimeout(20, TimeUnit.SECONDS)
-                .callTimeout(40, TimeUnit.SECONDS)
-                .addInterceptor { chain ->
-                    chain.proceed(chain.request().newBuilder().header("User-Agent", device.userAgent).build())
-                }
-                .build(),
+            client = client,
             baseUrl = normalize(config.baseUrl),
             headers = { device.headers() + ("X-App-Key" to config.apiKey) },
             token = { tokens.current() },
@@ -189,21 +216,51 @@ public object Codesphere {
                     body = body, retry = RetryPolicy.None, idempotent = true,
                 )
             },
-            requestBody = device::launchBody,
+            requestBody = ::deviceBody,
             payloadStore = FilePayloadStore(files.file("launch.json")),
             prefs = prefs,
             currentVersion = device.versionCode,
             logger = config.logger,
             onSessionInvalid = { tokens.set(null) },
+            // Analytics off: the queue holds only engagement (events were dropped when it was turned off).
             queue = object : LaunchQueue {
-                // Analytics off: send nothing; the queue was cleared when it was turned off.
-                override fun prepare() = if (analyticsEnabled) queue.prepare() else JsonObject(emptyMap())
+                override fun prepare() = queue.prepare()
                 override fun delivered() = queue.delivered()
                 override fun tooLarge() = queue.tooLarge()
             },
         )
 
-        val auth: CodesphereAuth by lazy { CodesphereAuth(engine, tokens, launch, device::launchBody, scope) }
+        /** Device facts and push state for launch, sign-up and login bodies. */
+        private fun deviceBody(): JsonObject = JsonObject(device.launchBody() + pushController.launchFields())
+
+        val auth: CodesphereAuth by lazy { CodesphereAuth(engine, tokens, launch, ::deviceBody, scope) }
+
+        private val links = DeepLinks(config.push.onOpen, config.logger)
+
+        private val pushController = PushController(
+            platform = FirebasePlatform(context, config.push.enabled, config.logger),
+            prefs = prefs,
+            engine = engine,
+            logger = config.logger,
+            deviceKnown = { launch.state.value.payloadOrNull?.device != null },
+        )
+
+        private val poster = NotificationPoster(context, config.push, client, config.logger)
+
+        val notifications: CodesphereNotifications by lazy {
+            CodesphereNotifications(engine, queue, launch.state, config.retry, links, scope)
+        }
+
+        val pushOpens = PushOpens(prefs, queue, links, onOpened = { notifications.onPushOpened() })
+
+        val push: CodespherePush by lazy {
+            CodespherePush(
+                context, pushController, poster, pushOpens, config.push,
+                onReceived = { notifications.onPushReceived() }, scope = scope,
+            )
+        }
+
+        private val app = context as? Application
 
         fun start() {
             launch.start()
@@ -211,7 +268,39 @@ public object Codesphere {
             scope.launch(serial) {
                 tokens.ensureLoaded() // Keystore work off the main thread, before the first call
                 sessions.recover()
+                if (pushController.available) {
+                    runCatching { poster.ensureChannel() }
+                        .onFailure { config.logger.log(CodesphereLogger.Level.WARN, "notification channel not created", it) }
+                }
             }
+            if (pushController.available) scope.launch { pushController.refreshToken() }
+            // Every fresh launch payload (bootstrap, sign-up, login) confirms the push state it carried
+            // and brings the topic list.
+            scope.launch {
+                var last: LaunchPayload? = null
+                launch.state.collect { state ->
+                    val ready = state as? LaunchState.Ready ?: return@collect
+                    if (ready.fromCache || ready.payload === last) return@collect
+                    last = ready.payload
+                    scope.launch(serial) { pushController.onLaunchSucceeded(ready.payload.config.topics) }
+                }
+            }
+            app?.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityResumed(activity: Activity) {
+                    // A push tapped while the app was in the background opens the launcher activity
+                    // with the push's data in its intent.
+                    if (activity !is PushOpenActivity) pushOpens.handle(activity, activity.intent)
+                    // The permission may have changed in the system dialog or in Settings.
+                    scope.launch(serial) { pushController.sync() }
+                }
+
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                override fun onActivityStarted(activity: Activity) = Unit
+                override fun onActivityPaused(activity: Activity) = Unit
+                override fun onActivityStopped(activity: Activity) = Unit
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            })
             val observer = object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     // Session first, so a session that just ended rides on this launch call.
