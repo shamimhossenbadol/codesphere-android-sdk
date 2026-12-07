@@ -2,6 +2,14 @@
 
 ## Unreleased (0.1.0)
 
+### Debug logging
+
+- `CodesphereConfig(debug = BuildConfig.DEBUG)`: every request and answer in Logcat (`tag:Codesphere`) as
+  matching `#id` blocks (method, URL, headers, pretty JSON body, status, time, `request_id`), retries
+  and network failures on their own line, errors as warnings, and a startup summary line.
+- API key, bearer token, passwords, reset codes and tokens are masked; nothing is built when debug is off.
+- Logcat lines are split at line breaks so long bodies are not cut. No new dependency.
+
 ### Milestone 6: ready-made UI (`ui`)
 
 - `PromotionDialog()`: the launch promotion in the animated `CodesphereDialog`, image fading in, reports

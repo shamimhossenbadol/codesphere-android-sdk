@@ -41,6 +41,7 @@ import com.codesphere.sdk.push.CodespherePush
 import com.codesphere.sdk.promo.CodesphereMoreApps
 import com.codesphere.sdk.promo.CodespherePromotions
 import com.codesphere.sdk.internal.StoreLinks
+import com.codesphere.sdk.internal.HttpLog
 import com.codesphere.sdk.launch.UpdatePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -151,6 +152,10 @@ public object Codesphere {
         ?: error("Codesphere is not initialized. Call Codesphere.init(context, config) in Application.onCreate().")
 
     private class Instance(context: Context, private val config: CodesphereConfig) {
+        /** Debug without a custom logger logs to Logcat. */
+        private val logger: CodesphereLogger =
+            if (config.debug && config.logger === CodesphereLogger.Silent) CodesphereLogger.Logcat else config.logger
+
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /** Lifecycle work runs here, one step at a time and in order, off the main thread. */
@@ -159,12 +164,12 @@ public object Codesphere {
         private val prefs = FileKeyValueStore(files.file("state.properties"))
         val device = DeviceInfo(context, prefs)
 
-        private val tokens = TokenStore(prefs, KeystoreCipher(), config.logger)
+        private val tokens = TokenStore(prefs, KeystoreCipher(), logger)
 
         private val clock = ServerClock()
 
         val queue: AnalyticsQueue by lazy {
-            AnalyticsQueue(FilePayloadStore(files.file("queue.json")), scope, clock::now, config.logger)
+            AnalyticsQueue(FilePayloadStore(files.file("queue.json")), scope, clock::now, logger)
         }
 
         private val sessions: SessionTracker by lazy {
@@ -187,7 +192,7 @@ public object Codesphere {
                     true
                 }
                 is EventFactory.Result.Invalid -> {
-                    config.logger.log(CodesphereLogger.Level.WARN, "track ignored: ${result.reason}", null)
+                    logger.log(CodesphereLogger.Level.WARN, "track ignored: ${result.reason}", null)
                     false
                 }
             }
@@ -209,10 +214,11 @@ public object Codesphere {
             headers = { device.headers() + ("X-App-Key" to config.apiKey) },
             token = { tokens.current() },
             clock = clock,
-            logger = config.logger,
+            logger = logger,
             isArchived = { launch.archived() },
             onArchived = { launch.markArchived() },
             onAuthRequired = { tokens.set(null) },
+            log = HttpLog(logger, enabled = config.debug),
         )
 
         val api = CodesphereApi(engine, config.retry)
@@ -229,7 +235,7 @@ public object Codesphere {
             payloadStore = FilePayloadStore(files.file("launch.json")),
             prefs = prefs,
             currentVersion = device.versionCode,
-            logger = config.logger,
+            logger = logger,
             onSessionInvalid = { tokens.set(null) },
             // Analytics off: the queue holds only engagement (events were dropped when it was turned off).
             queue = object : LaunchQueue {
@@ -244,17 +250,17 @@ public object Codesphere {
 
         val auth: CodesphereAuth by lazy { CodesphereAuth(engine, tokens, launch, ::deviceBody, scope) }
 
-        private val links = DeepLinks(config.push.onOpen, config.logger)
+        private val links = DeepLinks(config.push.onOpen, logger)
 
         private val pushController = PushController(
-            platform = FirebasePlatform(context, config.push.enabled, config.logger),
+            platform = FirebasePlatform(context, config.push.enabled, logger),
             prefs = prefs,
             engine = engine,
-            logger = config.logger,
+            logger = logger,
             deviceKnown = { launch.state.value.payloadOrNull?.device != null },
         )
 
-        private val poster = NotificationPoster(context, config.push, client, config.logger)
+        private val poster = NotificationPoster(context, config.push, client, logger)
 
         val notifications: CodesphereNotifications by lazy {
             CodesphereNotifications(engine, queue, launch.state, config.retry, links, scope)
@@ -269,7 +275,7 @@ public object Codesphere {
             )
         }
 
-        private val storeLinks = StoreLinks(client, config.logger)
+        private val storeLinks = StoreLinks(client, logger)
 
         val promotions: CodespherePromotions by lazy { CodespherePromotions(queue, prefs, storeLinks, launch.state, scope) }
 
@@ -278,6 +284,13 @@ public object Codesphere {
         private val app = context as? Application
 
         fun start() {
+            if (config.debug) {
+                logger.log(
+                    CodesphereLogger.Level.INFO,
+                    "Codesphere $VERSION debug · ${engine.baseUrl} · install ${device.installId} · app ${device.versionCode} · push ${if (pushController.available) "on" else "off"}",
+                    null,
+                )
+            }
             launch.start()
             // Load the queue and report a session the last process left open, before the first launch.
             scope.launch(serial) {
@@ -285,7 +298,7 @@ public object Codesphere {
                 sessions.recover()
                 if (pushController.available) {
                     runCatching { poster.ensureChannel() }
-                        .onFailure { config.logger.log(CodesphereLogger.Level.WARN, "notification channel not created", it) }
+                        .onFailure { logger.log(CodesphereLogger.Level.WARN, "notification channel not created", it) }
                 }
             }
             if (pushController.available) scope.launch { pushController.refreshToken() }

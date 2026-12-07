@@ -38,7 +38,7 @@ import kotlin.coroutines.resumeWithException
  */
 internal class HttpEngine(
     private val client: OkHttpClient,
-    private val baseUrl: HttpUrl,
+    val baseUrl: HttpUrl,
     private val headers: () -> Map<String, String>,
     private val token: () -> String?,
     val clock: ServerClock,
@@ -47,6 +47,7 @@ internal class HttpEngine(
     private val isArchived: () -> Boolean = { false },
     private val onArchived: () -> Unit = {},
     private val onAuthRequired: () -> Unit = {},
+    private val log: HttpLog = HttpLog(logger, enabled = false),
 ) {
     suspend fun <T> execute(
         method: HttpMethod,
@@ -58,8 +59,9 @@ internal class HttpEngine(
         idempotent: Boolean = method.idempotent,
     ): ApiResult<T> {
         var attempt = 0
+        val id = log.nextId()
         while (true) {
-            val result = once(method, path, query, body, deserializer)
+            val result = once(id, attempt + 1, method, path, query, body, deserializer)
             val error = (result as? ApiResult.Err)?.error ?: return result
             if (attempt + 1 >= retry.maxAttempts) return result
             val wait: Long = when {
@@ -71,11 +73,15 @@ internal class HttpEngine(
                 !idempotent && !surelyNotProcessed(error) -> return result
                 else -> retry.delayFor(attempt)
             }
-            logger.log(
-                CodesphereLogger.Level.DEBUG,
-                "retry ${method.name} $path in ${wait}ms after ${error.rawCode}",
-                null,
-            )
+            if (log.enabled) {
+                log.retry(id, method.name, path, attempt + 2, wait, error.rawCode)
+            } else {
+                logger.log(
+                    CodesphereLogger.Level.DEBUG,
+                    "retry ${method.name} $path in ${wait}ms after ${error.rawCode}",
+                    null,
+                )
+            }
             sleep(wait)
             attempt++
         }
@@ -91,23 +97,23 @@ internal class HttpEngine(
     }
 
     private suspend fun <T> once(
+        id: Int,
+        attempt: Int,
         method: HttpMethod,
         path: String,
         query: Map<String, Any?>,
         body: JsonElement?,
         deserializer: DeserializationStrategy<T>,
     ): ApiResult<T> {
-        if (isArchived()) {
-            return localError(ErrorCode.APP_ARCHIVED, 410, "This app is retired; calls are stopped.")
+        fun refuse(code: ErrorCode, status: Int, message: String): ApiResult<T> {
+            log.refused(id, method.name, path, message)
+            return localError(code, status, message)
         }
-        val url = buildUrl(path, query) ?: return localError(ErrorCode.BAD_REQUEST, 0, "Invalid path: $path")
+        if (isArchived()) return refuse(ErrorCode.APP_ARCHIVED, 410, "This app is retired; calls are stopped.")
+        val url = buildUrl(path, query) ?: return refuse(ErrorCode.BAD_REQUEST, 0, "Invalid path: $path")
         val bytes = body?.let { CodesphereJson.encodeToString(JsonElement.serializer(), it).toByteArray() }
         if (bytes != null && bytes.size > MAX_BODY_BYTES) {
-            return localError(
-                ErrorCode.PAYLOAD_TOO_LARGE,
-                413,
-                "Body is ${bytes.size} bytes; the limit is $MAX_BODY_BYTES.",
-            )
+            return refuse(ErrorCode.PAYLOAD_TOO_LARGE, 413, "Body is ${bytes.size} bytes; the limit is $MAX_BODY_BYTES.")
         }
         val requestBody = when {
             bytes != null -> bytes.toRequestBody(JSON)
@@ -120,17 +126,19 @@ internal class HttpEngine(
             header("Accept", "application/json")
         }.build()
 
+        log.request(id, attempt, method.name, url, request.headers, bytes)
         val sentAt = System.currentTimeMillis()
         val response = try {
             client.newCall(request).await()
         } catch (e: IOException) {
-            logger.log(CodesphereLogger.Level.DEBUG, "${method.name} $path failed: ${e.javaClass.simpleName}", null)
+            log.failure(id, method.name, url, System.currentTimeMillis() - sentAt, e)
+            if (!log.enabled) logger.log(CodesphereLogger.Level.DEBUG, "${method.name} $path failed: ${e.javaClass.simpleName}", null)
             return ApiResult.Err(
                 ApiError(ErrorCode.NETWORK, ErrorCode.NETWORK.wire, e.message ?: "Network error", 0, cause = e),
             )
         }
         val receivedAt = System.currentTimeMillis()
-        return response.use { parse(it, deserializer, sentAt, receivedAt) }
+        return response.use { parse(it, deserializer, sentAt, receivedAt, id, method.name, url) }
     }
 
     private fun <T> parse(
@@ -138,18 +146,28 @@ internal class HttpEngine(
         deserializer: DeserializationStrategy<T>,
         sentAt: Long,
         receivedAt: Long,
+        id: Int,
+        method: String,
+        url: HttpUrl,
     ): ApiResult<T> {
         val status = response.code
         val headerRequestId = response.header("X-Request-Id")
         val text = try {
             response.body.string()
         } catch (e: IOException) {
+            log.failure(id, method, url, System.currentTimeMillis() - sentAt, e)
             return ApiResult.Err(
                 ApiError(
                     ErrorCode.NETWORK, ErrorCode.NETWORK.wire, e.message ?: "Read failed", status,
                     requestId = headerRequestId, cause = e,
                 ),
             )
+        }
+        if (log.enabled) {
+            val requestId = runCatching {
+                ((CodesphereJson.parseToJsonElement(text) as? JsonObject)?.get("meta") as? JsonObject).string("request_id")
+            }.getOrNull() ?: headerRequestId
+            log.response(id, method, url, status, receivedAt - sentAt, requestId, text)
         }
         val root = runCatching { CodesphereJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
             ?: return ApiResult.Err(notAnEnvelope(status, headerRequestId))

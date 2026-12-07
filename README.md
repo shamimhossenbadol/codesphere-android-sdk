@@ -254,6 +254,40 @@ Codesphere.auth.signUp(email, password, profile)
 `NotificationList` is a lazy list: give it the screen (or a fixed height), not a scrolling parent.
 Images (promotion art, icons, thumbnails) load with a disk and memory cache; no extra library.
 
+## Debugging
+
+```kotlin
+Codesphere.init(this, CodesphereConfig(apiKey = BuildConfig.CODESPHERE_KEY, debug = BuildConfig.DEBUG))
+```
+
+With `debug` on, every request and answer goes to Logcat (filter `tag:Codesphere`), plus the SDK's
+own steps (launch, retries, push, queue). Plain `android.util.Log`, no extra library; when off, nothing
+is formatted or logged.
+
+```
+I Codesphere 0.1.0 debug · https://apps.codespherestudio.store/api/v1/ · install 6f1c… · app 42 · push on
+D ┌─▶ #3 POST https://apps.codespherestudio.store/api/v1/auth/login
+  │ X-App-Key: ••••3f9a
+  │ Authorization: Bearer cs1_••••Qx2w
+  │ {
+  │   "email": "rahim@example.com",
+  │   "password": "•••"
+  │ }
+  └─ 58 B
+D ┌─◀ #3 200 OK POST /api/v1/auth/login · 412 ms · request_id 7c1e9a
+  │ { "data": { "token": "cs1_••••Qx2w", … } }
+  └─ 2.1 KB
+W ┌─◀ #4 422 Unprocessable POST /api/v1/auth/signup · 120 ms · request_id 91aa
+D ↻ #5 POST bootstrap · attempt 2 in 2000 ms (after network)
+W ✕ #5 POST /api/v1/bootstrap · no answer after 15002 ms: SocketTimeoutException: timeout
+```
+
+- `#id` pairs a request with its answer and its retries; errors are warnings.
+- The API key, bearer token, passwords, reset codes and tokens are always masked. Bodies still contain
+  personal data (emails, profiles), so pass `BuildConfig.DEBUG`, never `true` in release.
+- Give the server's `request_id` when reporting a problem: the console logs it with the request.
+- A custom `logger` receives the same lines instead of Logcat.
+
 ## Calling any endpoint (modules included)
 
 Modules such as Islamic PDF are server APIs under `/api/v1/m/<slug>`. Call them through `Codesphere.api`,
