@@ -3,12 +3,12 @@
 One library every Codesphere app adds in a few lines. It talks to the Codesphere Console so that no app
 rewrites headers, retries, launch handling, update prompts, accounts, push or analytics again.
 
-- **`core`**: no UI. The API client, launch payload, update policy (and next: analytics queue, accounts,
+- **`core`**: no UI. The API client, launch payload, update policy, analytics (next: accounts,
   push, notifications, promotions, more apps).
 - **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
   with soft spring motion. Each piece can be replaced by your own design.
 
-Status: **0.1.0 in progress, milestone 1 of 7 done** (core client, launch, update policy, update UI).
+Status: **0.1.0 in progress, milestones 1–2 of 7 done** (core client, launch, update policy, update UI, analytics queue).
 The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
 
 ## Install
@@ -73,6 +73,25 @@ Codesphere.refresh() // call /bootstrap now (after sign-in, pull to refresh)
 
 The update policy stops blocking by itself once the installed build reaches `latest_version`, even
 from an old cached payload.
+
+## Analytics
+
+```kotlin
+Codesphere.track("book_open", mapOf("book_id" to 12, "source" to "home"))
+Codesphere.analyticsEnabled = false // per-install opt-out, saved on the phone
+```
+
+- Events wait in a queue on disk and ride on the next launch call: no extra requests, nothing lost
+  offline or when the app is killed.
+- Foreground sessions are recorded automatically. Coming back within 30 s continues the same session,
+  and a session cut short by the system is still reported (saved every 30 s).
+- Every send carries a `batch_id`; a retried launch never records an event or session twice.
+- Up to 100 events and 20 sessions per launch, 1000 events kept (oldest dropped), events older than
+  7 days dropped. A 413 splits the batch and sends again.
+- `track` checks the console's rules on the phone and returns false (with a log line) on a bad name
+  or prop, instead of the server dropping it silently: snake_case name ≤ 60 chars; ≤ 20 snake_case
+  props; values string ≤ 200 / number / boolean / enum; ≤ 2000 chars as JSON.
+- Event times use the server-corrected clock, so a phone with a wrong date still reports true times.
 
 ## Update UI (`ui`)
 

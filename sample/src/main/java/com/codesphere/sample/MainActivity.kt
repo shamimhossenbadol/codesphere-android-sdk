@@ -21,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -32,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -99,6 +101,20 @@ private fun Home(onDemo: (UpdatePolicy) -> Unit) {
                     }) { Text("GET /notifications") }
                 }
                 InfoCard("API result", apiResult)
+
+                var tracked by remember { mutableStateOf(0) }
+                var analyticsOn by remember { mutableStateOf(Codesphere.analyticsEnabled) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = {
+                        if (Codesphere.track("sample_tap", mapOf("count" to tracked + 1, "screen" to "home"))) tracked++
+                    }) { Text("Track event") }
+                    Text("Analytics", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = analyticsOn, onCheckedChange = {
+                        Codesphere.analyticsEnabled = it
+                        analyticsOn = it
+                    })
+                }
+                InfoCard("Events tracked here", "$tracked (sent with the next launch: refresh, or reopen after 30 min)")
             }
 
             Text("Preview the update UI", style = MaterialTheme.typography.titleMedium)

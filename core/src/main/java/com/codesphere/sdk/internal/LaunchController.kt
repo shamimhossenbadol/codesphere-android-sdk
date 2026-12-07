@@ -56,6 +56,7 @@ internal class LaunchController(
     private val now: () -> Long = System::currentTimeMillis,
     private val backoff: RetryPolicy = RetryPolicy(maxAttempts = Int.MAX_VALUE),
     private val onSessionInvalid: () -> Unit = {},
+    private val queue: LaunchQueue? = null,
 ) {
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Loading)
     val state: StateFlow<LaunchState> = _state.asStateFlow()
@@ -117,19 +118,29 @@ internal class LaunchController(
 
     private suspend fun runUntilDone() {
         var attempt = 0
+        var splits = 0
         while (scope.isActive) {
             if (isArchived()) {
                 _state.value = archivedState()
                 return
             }
-            val body = mutex.withLock { requestBody().withMoreAppsVersion() }
+            val body = mutex.withLock {
+                val queued = queue?.prepare() ?: emptyMap()
+                JsonObject(requestBody() + queued).withMoreAppsVersion()
+            }
             when (val result = call(body)) {
                 is ApiResult.Ok -> {
+                    // Any 2xx means the server took the batch (or already had it): never send it again.
+                    queue?.delivered()
                     onSuccess(result.data)
                     return
                 }
                 is ApiResult.Err -> {
                     val error = result.error
+                    if (error.code == ErrorCode.PAYLOAD_TOO_LARGE && splits++ < MAX_SPLITS && queue?.tooLarge() == true) {
+                        logger.log(CodesphereLogger.Level.INFO, "bootstrap body too large: batch split, sending again", null)
+                        continue
+                    }
                     val wait = when {
                         error.code == ErrorCode.APP_ARCHIVED -> {
                             prefs.putString(KEY_ARCHIVED_UNTIL, (now() + ARCHIVED_RECHECK_MILLIS).toString())
@@ -217,6 +228,9 @@ internal class LaunchController(
         const val RELAUNCH_AFTER_MILLIS: Long = 30 * 60 * 1_000L
         const val ARCHIVED_RECHECK_MILLIS: Long = 24 * 60 * 60 * 1_000L
         const val KEY_ARCHIVED_UNTIL: String = "archived_until"
+
+        /** 413 splits per launch call: 100 events reach one item in 7 halvings. */
+        const val MAX_SPLITS: Int = 12
 
         /** `more_apps.items: null` means "same as your version": keep the cached list. */
         fun mergeMoreApps(fresh: JsonObject, cached: JsonObject?): JsonObject {

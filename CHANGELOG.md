@@ -2,6 +2,16 @@
 
 ## Unreleased (0.1.0)
 
+### Milestone 2: analytics queue
+
+- `Codesphere.track(name, props)` with the console's rules checked on the phone; `Codesphere.analyticsEnabled` opt-out.
+- Disk queue (debounced writes, flushed on background): ≤ 100 events and 20 sessions per launch, 1000 kept,
+  7-day age limit; stable `batch_id` until a 2xx; 413 splits the batch and sends again.
+- Automatic foreground sessions: 30 s resume window, 30 s heartbeat so a killed process still reports.
+- Lifecycle work moved off the main thread (one ordered background lane).
+- Fix: device fields in `/bootstrap` are trimmed to the console's limits and blanks left out (an over-long
+  manufacturer, locale or timezone used to fail the whole launch with 422).
+
 ### Milestone 1: core client, launch, update policy
 
 - `Codesphere.init`, `CodesphereConfig` (API key, base URL, optional OkHttp client, retry policy, logger).

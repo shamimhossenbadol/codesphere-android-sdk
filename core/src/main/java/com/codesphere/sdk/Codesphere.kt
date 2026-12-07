@@ -9,7 +9,11 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.codesphere.sdk.api.CodesphereApi
 import com.codesphere.sdk.api.HttpMethod
 import com.codesphere.sdk.api.RetryPolicy
+import com.codesphere.sdk.internal.AnalyticsQueue
 import com.codesphere.sdk.internal.DeviceInfo
+import com.codesphere.sdk.internal.EventFactory
+import com.codesphere.sdk.internal.LaunchQueue
+import com.codesphere.sdk.internal.SessionTracker
 import com.codesphere.sdk.internal.FileKeyValueStore
 import com.codesphere.sdk.internal.FilePayloadStore
 import com.codesphere.sdk.internal.HttpEngine
@@ -21,6 +25,7 @@ import com.codesphere.sdk.launch.UpdatePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -79,17 +84,75 @@ public object Codesphere {
         require().launch.refresh()
     }
 
+    /**
+     * Records a custom event; it is queued on disk and sent with the next launch call.
+     *
+     * - [name]: snake_case, a–z first, up to 60 characters (`book_open`);
+     * - [props]: up to 20 snake_case keys; values are strings (≤ 200 chars), numbers, booleans or enums
+     *   (sent as their lowercase name); `null` values are left out; ≤ 2000 characters as JSON.
+     *
+     * Returns false (and logs why) when the event breaks a rule or analytics is off. Safe on any thread.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun track(name: String, props: Map<String, Any?> = emptyMap()): Boolean = require().track(name, props)
+
+    /**
+     * Analytics on or off for this install (default on), saved on the phone. Turning it off drops the
+     * queued events and stops recording events and sessions; launch calls still happen.
+     */
+    public var analyticsEnabled: Boolean
+        get() = require().analyticsEnabled
+        set(value) {
+            require().analyticsEnabled = value
+        }
+
     private fun require(): Instance = instance
         ?: error("Codesphere is not initialized. Call Codesphere.init(context, config) in Application.onCreate().")
 
-    private class Instance(context: Context, config: CodesphereConfig) {
+    private class Instance(context: Context, private val config: CodesphereConfig) {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** Lifecycle work runs here, one step at a time and in order, off the main thread. */
+        private val serial = Dispatchers.IO.limitedParallelism(1)
         private val files = SdkFiles(context)
         private val prefs = FileKeyValueStore(files.file("state.properties"))
         val device = DeviceInfo(context, prefs)
 
         @Volatile
         private var token: String? = null
+
+        private val clock = ServerClock()
+
+        val queue: AnalyticsQueue by lazy {
+            AnalyticsQueue(FilePayloadStore(files.file("queue.json")), scope, clock::now, config.logger)
+        }
+
+        private val sessions: SessionTracker by lazy {
+            SessionTracker(prefs, queue, scope, clock::now, isEnabled = { analyticsEnabled })
+        }
+
+        var analyticsEnabled: Boolean
+            get() = prefs.getString(KEY_ANALYTICS_OFF) == null
+            set(value) {
+                if (value == analyticsEnabled) return
+                prefs.putString(KEY_ANALYTICS_OFF, if (value) null else "1")
+                if (!value) scope.launch(serial) { queue.clear(); queue.flush() }
+            }
+
+        fun track(name: String, props: Map<String, Any?>): Boolean {
+            if (!analyticsEnabled) return false
+            return when (val result = EventFactory.create(name, props, clock.now())) {
+                is EventFactory.Result.Ok -> {
+                    queue.addEvent(result.event)
+                    true
+                }
+                is EventFactory.Result.Invalid -> {
+                    config.logger.log(CodesphereLogger.Level.WARN, "track ignored: ${result.reason}", null)
+                    false
+                }
+            }
+        }
 
         private val engine = HttpEngine(
             client = (config.httpClient?.newBuilder() ?: OkHttpClient.Builder())
@@ -104,7 +167,7 @@ public object Codesphere {
             baseUrl = normalize(config.baseUrl),
             headers = { device.headers() + ("X-App-Key" to config.apiKey) },
             token = { token },
-            clock = ServerClock(),
+            clock = clock,
             logger = config.logger,
             isArchived = { launch.archived() },
             onArchived = { launch.markArchived() },
@@ -127,16 +190,41 @@ public object Codesphere {
             currentVersion = device.versionCode,
             logger = config.logger,
             onSessionInvalid = { token = null },
+            queue = object : LaunchQueue {
+                // Analytics off: send nothing; the queue was cleared when it was turned off.
+                override fun prepare() = if (analyticsEnabled) queue.prepare() else JsonObject(emptyMap())
+                override fun delivered() = queue.delivered()
+                override fun tooLarge() = queue.tooLarge()
+            },
         )
 
         fun start() {
             launch.start()
+            // Load the queue and report a session the last process left open, before the first launch.
+            scope.launch(serial) { sessions.recover() }
             val observer = object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = launch.onForeground()
-                override fun onStop(owner: LifecycleOwner) = launch.onBackground()
+                override fun onStart(owner: LifecycleOwner) {
+                    // Session first, so a session that just ended rides on this launch call.
+                    scope.launch(serial) {
+                        sessions.onForeground()
+                        launch.onForeground()
+                    }
+                }
+
+                override fun onStop(owner: LifecycleOwner) {
+                    scope.launch(serial) {
+                        sessions.onBackground()
+                        queue.flush()
+                        launch.onBackground()
+                    }
+                }
             }
             val register = { ProcessLifecycleOwner.get().lifecycle.addObserver(observer) }
             if (Looper.myLooper() == Looper.getMainLooper()) register() else Handler(Looper.getMainLooper()).post { register() }
+        }
+
+        private companion object {
+            const val KEY_ANALYTICS_OFF = "analytics_off"
         }
 
         private fun normalize(url: String) = url.trim().let { if (it.endsWith("/")) it else "$it/" }.toHttpUrlOrNull()

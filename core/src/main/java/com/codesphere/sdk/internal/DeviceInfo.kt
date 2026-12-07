@@ -9,6 +9,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.PackageInfoCompat
 import com.codesphere.sdk.BuildConfig
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.Locale
@@ -59,21 +60,31 @@ internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
         put("Accept-Language", Locale.getDefault().toLanguageTag())
     }
 
+    /**
+     * Device facts for `/bootstrap`. The console validates these strictly (a value over its limit or
+     * blank fails the whole call), so each is trimmed to its limit and left out when blank.
+     */
     fun launchBody(): JsonObject = buildJsonObject {
-        versionName?.let { put("app_version_name", it) }
-        put("os_version", Build.VERSION.RELEASE ?: Build.VERSION.SDK_INT.toString())
-        put("device_model", Build.MODEL.orEmpty().take(100))
-        put("manufacturer", Build.MANUFACTURER.orEmpty().take(100))
-        put("locale", Locale.getDefault().toLanguageTag())
-        put("timezone", TimeZone.getDefault().id)
+        text("app_version_name", versionName, 30)
+        text("os_version", Build.VERSION.RELEASE ?: Build.VERSION.SDK_INT.toString(), 30)
+        text("device_model", Build.MODEL, 100)
+        text("manufacturer", Build.MANUFACTURER, 60)
+        text("locale", Locale.getDefault().toLanguageTag(), 20)
+        text("timezone", TimeZone.getDefault().id, 40)
         put("push_enabled", NotificationManagerCompat.from(app).areNotificationsEnabled())
     }
 
     val userAgent: String
         get() = "codesphere-android/${BuildConfig.SDK_VERSION} (${app.packageName} $versionCode; Android ${Build.VERSION.SDK_INT})"
 
-    private companion object {
-        const val KEY_INSTALL_ID = "install_id"
+    internal companion object {
+        /** Puts [value] trimmed and cut to [max] characters; skips it when blank. */
+        fun JsonObjectBuilder.text(key: String, value: String?, max: Int) {
+            val clean = value?.trim()?.take(max)?.trim()
+            if (!clean.isNullOrEmpty()) put(key, clean)
+        }
+
+        private const val KEY_INSTALL_ID = "install_id"
         val DEVICE_ID = Regex("^[A-Za-z0-9-]{8,64}$")
 
         fun isUuid(value: String) = runCatching { UUID.fromString(value) }.isSuccess
