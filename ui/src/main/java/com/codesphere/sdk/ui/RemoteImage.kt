@@ -30,10 +30,6 @@ import okhttp3.Request
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/**
- * Small image loader for the console's images (promotion art, app icons, notification pictures):
- * HTTP disk cache, memory cache, downsampled to the size drawn. No extra library.
- */
 internal object ImageLoader {
     private const val MAX_BYTES = 6L * 1024 * 1024
 
@@ -82,10 +78,6 @@ internal object ImageLoader {
     private fun key(url: String, sizePx: Int) = "$sizePx|$url"
 }
 
-/**
- * An image from a URL that fades in when it arrives; a soft placeholder until then (and when it fails).
- * [size] is the largest side it is drawn at, used to decode no bigger than needed.
- */
 @Composable
 internal fun RemoteImage(
     url: String?,
@@ -93,6 +85,7 @@ internal fun RemoteImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     contentDescription: String? = null,
+    settle: Boolean = false,
 ) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
@@ -102,16 +95,23 @@ internal fun RemoteImage(
     LaunchedEffect(url, px) {
         if (image == null && url != null) {
             image = ImageLoader.load(context, url, px)
-            if (image != null) alpha.animateTo(1f, CodesphereMotion.fadeIn(280))
+            if (image != null) alpha.animateTo(1f, CodesphereMotion.soft(if (settle) CodesphereMotion.SLOW_MILLIS else CodesphereMotion.BASE_MILLIS))
         }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         image?.let {
             Image(
                 bitmap = it,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
-                modifier = Modifier.matchParentSize().graphicsLayer { this.alpha = alpha.value },
+                modifier = Modifier.matchParentSize().graphicsLayer {
+                    this.alpha = alpha.value
+                    if (settle) {
+                        val scale = 1.03f - 0.03f * alpha.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                },
             )
         }
     }

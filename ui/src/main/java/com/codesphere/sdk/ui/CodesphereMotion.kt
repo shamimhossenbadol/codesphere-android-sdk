@@ -6,27 +6,20 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 
-/**
- * One motion language for every Codesphere surface: soft springs in, quick and quiet out.
- * Durations follow the system "animator duration scale", so "Remove animations" is respected.
- */
 public object CodesphereMotion {
-    /** Material 3 emphasized decelerate: content arriving. */
-    public val EmphasizedDecelerate: CubicBezierEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    public const val FAST_MILLIS: Int = 140
+    public const val BASE_MILLIS: Int = 240
+    public const val SLOW_MILLIS: Int = 420
+    public const val STAGGER_MILLIS: Int = 50
 
-    /** Material 3 emphasized accelerate: content leaving. */
+    public val EaseSoft: CubicBezierEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    public val EmphasizedDecelerate: CubicBezierEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     public val EmphasizedAccelerate: CubicBezierEasing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
-    /** Surfaces settling in: a light overshoot, no wobble. */
-    public fun <T> enterSpring(): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow + 80f)
+    public fun <T> soft(durationMillis: Int = BASE_MILLIS, delayMillis: Int = 0): FiniteAnimationSpec<T> =
+        tween(durationMillis, delayMillis, EaseSoft)
 
-    public fun <T> fadeIn(durationMillis: Int = 240): FiniteAnimationSpec<T> =
-        tween(durationMillis, easing = EmphasizedDecelerate)
-
-    public fun <T> exit(durationMillis: Int = 170): FiniteAnimationSpec<T> =
-        tween(durationMillis, easing = EmphasizedAccelerate)
-
-    /** Delay between items that arrive one after another. */
-    public const val STAGGER_MILLIS: Int = 55
+    public fun <T> enterSpring(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+    public fun <T> fadeIn(durationMillis: Int = BASE_MILLIS): FiniteAnimationSpec<T> = tween(durationMillis, easing = EaseSoft)
+    public fun <T> exit(durationMillis: Int = FAST_MILLIS): FiniteAnimationSpec<T> = tween(durationMillis, easing = EaseSoft)
 }

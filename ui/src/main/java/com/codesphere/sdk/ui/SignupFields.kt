@@ -1,28 +1,36 @@
 package com.codesphere.sdk.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,20 +52,6 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * Renders the sign-up fields the console defines for this app (`config.auth.signup_fields`, which
- * can change at any time): text, number, date, phone, choice and boolean, with their limits.
- *
- * [values] hold `String` for every type except boolean (`Boolean`), ready to pass as `profile` to
- * `Codesphere.auth.signUp` / `logIn` / `updateProfile`. Show errors by passing [problems] (from
- * `SignupForm.validate(fields, values)`) and [serverErrors] (from `error.profileErrors`).
- *
- * ```kotlin
- * var values by remember { mutableStateOf(mapOf<String, Any?>()) }
- * SignupFields(fields, values, onValueChange = { key, value -> values = values + (key to value) },
- *     problems = if (triedToSend) SignupForm.validate(fields, values) else emptyMap())
- * ```
- */
 @Composable
 public fun SignupFields(
     fields: List<SignupField>,
@@ -104,11 +100,12 @@ private fun TextInput(
         singleLine = true,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
+        shape = FieldShape,
+        colors = fieldColors(),
         modifier = Modifier.fillMaxWidth(),
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DateInput(
     field: SignupField,
@@ -120,7 +117,7 @@ private fun DateInput(
 ) {
     var open by remember { mutableStateOf(false) }
     val current = values[field.key] as? String
-    Picker(current.orEmpty(), label, error, enabled, onOpen = { open = true })
+    Picker(current.orEmpty(), label, error, enabled, R.drawable.cs_ic_calendar, onOpen = { open = true })
     if (open) {
         val state = rememberDatePickerState(initialSelectedDateMillis = current?.let(::parseDate))
         DatePickerDialog(
@@ -147,7 +144,7 @@ private fun ChoiceInput(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Picker((values[field.key] as? String).orEmpty(), label, error, enabled, onOpen = { open = true })
+        Picker((values[field.key] as? String).orEmpty(), label, error, enabled, R.drawable.cs_ic_chevron_down, onOpen = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             field.options.forEach { option ->
                 DropdownMenuItem(text = { Text(option) }, onClick = {
@@ -169,26 +166,39 @@ private fun BooleanInput(
     enabled: Boolean,
 ) {
     val checked = values[field.key] as? Boolean ?: false
+    val scheme = MaterialTheme.colorScheme
     Column {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clip(FieldShape)
+                .border(1.dp, if (error != null) scheme.error else scheme.outlineVariant, FieldShape)
                 .clickable(enabled = enabled) { onValueChange(field.key, !checked) }
-                .padding(vertical = 4.dp),
+                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         ) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface, modifier = Modifier.weight(1f))
             Switch(checked = checked, onCheckedChange = { onValueChange(field.key, it) }, enabled = enabled)
         }
-        AnimatedVisibility(error != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Text(error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        AnimatedVisibility(
+            error != null,
+            enter = fadeIn(CodesphereMotion.soft()) + expandVertically(CodesphereMotion.soft()),
+            exit = fadeOut(CodesphereMotion.exit()) + shrinkVertically(CodesphereMotion.exit()),
+        ) {
+            Text(
+                error.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.error,
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+            )
         }
     }
 }
 
 /** A read-only field that opens a picker on tap. */
 @Composable
-private fun Picker(value: String, label: String, error: String?, enabled: Boolean, onOpen: () -> Unit) {
+private fun Picker(value: String, label: String, error: String?, enabled: Boolean, @DrawableRes icon: Int, onOpen: () -> Unit) {
     Box {
         OutlinedTextField(
             value = value,
@@ -197,6 +207,9 @@ private fun Picker(value: String, label: String, error: String?, enabled: Boolea
             label = { Text(label) },
             isError = error != null,
             supportingText = errorText(error),
+            trailingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
+            shape = FieldShape,
+            colors = fieldColors(),
             singleLine = true,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
@@ -225,6 +238,14 @@ private fun problemText(problem: FieldProblem, field: SignupField): String {
 }
 
 private const val TEXT_MAX = 500
+
+private val FieldShape = RoundedCornerShape(12.dp)
+
+@Composable
+private fun fieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    disabledBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+)
 
 private fun dateFormat() = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
     timeZone = TimeZone.getTimeZone("UTC")

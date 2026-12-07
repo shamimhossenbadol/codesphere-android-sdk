@@ -2,9 +2,9 @@ package com.codesphere.sdk.ui
 
 import android.text.format.DateUtils
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,12 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,13 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
@@ -58,8 +58,8 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.time.Duration.Companion.milliseconds
 
-/** Texts of [NotificationList]; `null` uses the built-in English / Bangla strings. */
 public class NotificationTexts(
     public val markAllRead: String? = null,
     public val empty: String? = null,
@@ -67,12 +67,6 @@ public class NotificationTexts(
     public val retry: String? = null,
 )
 
-/**
- * The app's in-app notification list: newest first, more pages as you scroll, pull to refresh,
- * unread items marked, "Mark all as read". A tap marks the item read and opens its deep link
- * (or calls [onItemClick] when you pass one). Items arrive with the soft stagger.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 public fun NotificationList(
     modifier: Modifier = Modifier,
@@ -107,7 +101,7 @@ public fun NotificationList(
 
     LaunchedEffect(Unit) {
         load(more = false)
-        delay(600)
+        delay(600.milliseconds)
         firstLoad = false
     }
 
@@ -135,11 +129,12 @@ public fun NotificationList(
     ) {
         when {
             items.isEmpty() && loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
+                CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
             }
             items.isEmpty() -> Message(
                 text = if (failed) texts.error ?: stringResource(R.string.cs_notifications_error)
                 else texts.empty ?: stringResource(R.string.cs_notifications_empty),
+                failed = failed,
                 action = if (failed) texts.retry ?: stringResource(R.string.cs_retry) else null,
                 onAction = { scope.launch { loading = true; load(more = false) } },
             )
@@ -147,26 +142,43 @@ public fun NotificationList(
                 if (unread > 0) {
                     item(key = "mark_all") {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                            TextButton(onClick = {
-                                Codesphere.notifications.markAllRead()
-                                items.replaceAll { it.copy(read = true) }
-                            }) { Text(texts.markAllRead ?: stringResource(R.string.cs_notifications_mark_all)) }
+                            TextButton(
+                                onClick = {
+                                    Codesphere.notifications.markAllRead()
+                                    items.replaceAll { it.copy(read = true) }
+                                },
+                                shape = ButtonShape,
+                            ) {
+                                Text(
+                                    texts.markAllRead ?: stringResource(R.string.cs_notifications_mark_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
-                items(items, key = { it.id }) { item ->
-                    val index = items.indexOf(item)
-                    Arrive(index = if (firstLoad) index else 0, animate = firstLoad, modifier = Modifier.animateItem()) {
-                        NotificationRow(item) {
-                            val i = items.indexOfFirst { it.id == item.id }
-                            if (i >= 0) items[i] = item.copy(read = true)
-                            if (onItemClick != null) {
-                                Codesphere.notifications.markRead(item.id)
-                                onItemClick(item)
-                            } else if (activity != null) {
-                                Codesphere.notifications.open(activity, item)
-                            } else {
-                                Codesphere.notifications.markRead(item.id)
+                itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
+                    Arrive(index = index, animate = firstLoad, modifier = Modifier.animateItem()) {
+                        Column {
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    Modifier.padding(start = 32.dp, end = 16.dp),
+                                    thickness = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                            NotificationRow(item) {
+                                val i = items.indexOfFirst { it.id == item.id }
+                                if (i >= 0) items[i] = item.copy(read = true)
+                                if (onItemClick != null) {
+                                    Codesphere.notifications.markRead(item.id)
+                                    onItemClick(item)
+                                } else if (activity != null) {
+                                    Codesphere.notifications.open(activity, item)
+                                } else {
+                                    Codesphere.notifications.markRead(item.id)
+                                }
                             }
                         }
                     }
@@ -175,7 +187,7 @@ public fun NotificationList(
                     item(key = "footer") {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                             if (failed) {
-                                TextButton(onClick = { scope.launch { load(more = true) } }) {
+                                TextButton(onClick = { scope.launch { load(more = true) } }, shape = ButtonShape) {
                                     Text(texts.retry ?: stringResource(R.string.cs_retry))
                                 }
                             } else {
@@ -191,88 +203,110 @@ public fun NotificationList(
 
 @Composable
 private fun NotificationRow(item: NotificationItem, onClick: () -> Unit) {
-    val dot by animateColorAsState(
-        if (item.read) Color.Transparent else MaterialTheme.colorScheme.primary,
-        animationSpec = CodesphereMotion.fadeIn(220),
+    val scheme = MaterialTheme.colorScheme
+    val dot by animateFloatAsState(
+        targetValue = if (item.read) 0f else 1f,
+        animationSpec = CodesphereMotion.soft(CodesphereMotion.BASE_MILLIS),
         label = "unread",
     )
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.padding(top = 7.dp).size(8.dp).clip(CircleShape).background(dot))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .padding(top = 7.dp)
+                .size(8.dp)
+                .graphicsLayer { alpha = dot }
+                .clip(CircleShape)
+                .background(scheme.primary),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
                     item.title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (item.read) FontWeight.Normal else FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (item.read) FontWeight.Medium else FontWeight.SemiBold,
+                    color = scheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 relativeTime(item.sentAt)?.let {
                     Spacer(Modifier.width(8.dp))
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
             if (item.body.isNotBlank()) {
                 Text(
                     item.body,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        item.imageUrl?.let {
+        item.imageUrl?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.width(12.dp))
-            RemoteImage(it, size = 56.dp, modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
+            RemoteImage(
+                it,
+                size = 52.dp,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(12.dp)),
+            )
         }
     }
 }
 
 @Composable
-private fun Message(text: String, action: String?, onAction: () -> Unit) {
+private fun Message(text: String, failed: Boolean, action: String?, onAction: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            Staggered(0) { Gem(if (failed) R.drawable.cs_ic_warning else R.drawable.cs_ic_bell, 52.dp, solid = false) }
+            Spacer(Modifier.height(14.dp))
+            Staggered(1) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (action != null) {
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = onAction) { Text(action) }
+                Spacer(Modifier.height(8.dp))
+                Staggered(2) {
+                    TextButton(onClick = onAction, shape = ButtonShape) {
+                        Text(action, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }
 }
 
-/** Fades and lifts content in, one item after another on the first load. */
+@Preview(showBackground = true, widthDp = 380)
 @Composable
-internal fun Arrive(index: Int, animate: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val progress = remember { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (progress.value < 1f) {
-            delay(index.coerceAtMost(8) * CodesphereMotion.STAGGER_MILLIS.toLong())
-            progress.animateTo(1f, CodesphereMotion.enterSpring())
+private fun NotificationRowPreview() {
+    MaterialTheme {
+        Column {
+            NotificationRow(NotificationItem(id = 1, title = "New chapter is out", body = "Chapter 12 of your book is ready to read.")) {}
+            HorizontalDivider(Modifier.padding(start = 32.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            NotificationRow(NotificationItem(id = 2, title = "Welcome", body = "Thanks for joining.", read = true)) {}
         }
     }
-    val offset = with(LocalDensity.current) { 14.dp.toPx() }
-    Box(
-        modifier.graphicsLayer {
-            alpha = progress.value.coerceIn(0f, 1f)
-            translationY = (1f - progress.value) * offset
-        },
-    ) { content() }
 }
 
 private val ISO_FORMATS = listOf("yyyy-MM-dd'T'HH:mm:ss.SSSX", "yyyy-MM-dd'T'HH:mm:ssX")

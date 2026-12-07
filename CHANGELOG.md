@@ -7,13 +7,24 @@
 - Fixed: a push arriving while the app was open could close the app when the app had no notification
   icon set (Android refuses icon 0). The SDK now falls back to its own bell icon, and showing a push can
   never crash the app: any error is logged and that notification is skipped.
-- Soft update dialog redesigned: gradient hero with slowly drifting colour glows, floating badge with a
-  halo, "Update available" pill, staggered entry, pill button that springs on press. The force-update
-  screen got the same badge, glow and button. New `UpdateTexts.badge`; `CodesphereDialog` takes
-  `contentPadding`.
-- Promotion dialog redesigned: image edge to edge with a slow settling zoom and a fade into the card,
-  floating close button, "Featured" pill, staggered entry, press-spring pill button; a soft colour band
-  when there is no image. New `PromotionTexts.badge` and `close`.
+- Every SDK view restyled to the Aurora rules: solid colours from the host's `MaterialTheme` (no
+  gradients, no glows), clean cards with a hairline border and one soft shadow, single-colour line
+  icons, a solid icon "gem", 12dp primary button that scales to 0.98 on press, quiet text secondary
+  action. Motion is short and soft (140 / 240 / 420 ms, ease-soft, 50 ms stagger, fade + 8dp rise);
+  dialogs fade the scrim and scale 0.97 to 1; no looping animations; skipped when animations are off.
+  New `CodesphereMotion.EaseSoft`, `soft()`, `FAST_MILLIS` / `BASE_MILLIS` / `SLOW_MILLIS`.
+- Soft update dialog and force-update screen: icon gem, "Update available" pill, title, body, one
+  primary button. New `UpdateTexts.badge`; `CodesphereDialog` takes `contentPadding`.
+- Promotion dialog: image edge to edge on top with a solid placeholder and a one-shot settle as it
+  loads, floating close button on a translucent black circle, "Featured" pill; an icon gem when there
+  is no image. New `PromotionTexts.badge` and `close`.
+- Notification list, More apps and sign-up fields tidied: solid unread dot, hairline dividers, empty
+  and error states with an icon, bordered app icons, tonal Get / Open pill, 12dp fields.
+- Fixed: a promotion button linked to an app route (`myapp://screen` or `/path`) did nothing. A
+  relative redirect is now kept as the app route (not resolved against the server), and targets open
+  like notification deep links: `PushConfig.onOpen` first, then an activity of this app, then the
+  browser for web links only. Store links still open the Play Store. A warning is logged when nothing
+  can open the link.
 
 ### Debug logging
 

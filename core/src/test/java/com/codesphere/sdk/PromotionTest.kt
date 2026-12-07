@@ -1,8 +1,10 @@
 package com.codesphere.sdk
 
+import android.app.Activity
 import com.codesphere.sdk.internal.AnalyticsQueue
 import com.codesphere.sdk.internal.Iso8601
 import com.codesphere.sdk.internal.KeyValueStore
+import com.codesphere.sdk.internal.LinkOpener
 import com.codesphere.sdk.internal.LaunchController
 import com.codesphere.sdk.internal.PayloadStore
 import com.codesphere.sdk.internal.StoreLinks
@@ -23,7 +25,9 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -160,5 +164,36 @@ class PromotionTest {
         assertEquals("com.example.app", StoreLinks.storePackage("market://details?id=com.example.app&x=1"))
         assertNull(StoreLinks.storePackage("https://example.com/store/apps/details?id=com.example.app"))
         assertNull(StoreLinks.storePackage("https://play.google.com/store/apps/details?id=bad id"))
+    }
+
+    @Test
+    fun `a button link set to an app route is kept raw, other targets stay as the server sent them`() = runTest {
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/library/42?tab=new").build())
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "myapp://screen/7").build())
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "https://example.com/offer?a=1").build())
+        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent)
+
+        assertEquals(StoreLinks.Resolved.Target("/library/42?tab=new"), links.resolve(server.url("/api/v1/p/1/c").toString()))
+        assertEquals(StoreLinks.Resolved.Target("myapp://screen/7"), links.resolve(server.url("/api/v1/p/2/c").toString()))
+        assertEquals(StoreLinks.Resolved.Target("https://example.com/offer?a=1"), links.resolve(server.url("/api/v1/p/3/c").toString()))
+
+        assertEquals(StoreLinks.Kind.ROUTE, StoreLinks.kind("/library/42"))
+        assertEquals(StoreLinks.Kind.IN_APP, StoreLinks.kind("myapp://screen/7"))
+        assertEquals(StoreLinks.Kind.EXTERNAL, StoreLinks.kind("https://example.com/offer"))
+        assertEquals(StoreLinks.Kind.EXTERNAL, StoreLinks.kind("market://details?id=com.example.app"))
+    }
+
+    @Test
+    fun `app routes and custom schemes go to the app's own link handler`() {
+        val opened = mutableListOf<String>()
+        val opener = LinkOpener { _, link -> opened += link; link != "/nowhere" }
+        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent, opener)
+        val activity = object : Activity() {}
+
+        assertTrue(links.openTarget(activity, "myapp://screen/7"))
+        assertTrue(links.openTarget(activity, "/library/42"))
+        assertTrue(links.openTarget(activity, "https://example.com/offer"))
+        assertFalse(links.openTarget(activity, "/nowhere"))
+        assertEquals(listOf("myapp://screen/7", "/library/42", "https://example.com/offer", "/nowhere"), opened)
     }
 }

@@ -3,11 +3,13 @@ package com.codesphere.sdk.internal
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.core.net.toUri
 import com.codesphere.sdk.CodesphereLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,7 +20,11 @@ import java.util.concurrent.TimeUnit
  * counts the click, reads the redirect and opens the target directly (the Play Store app for store
  * links) instead of passing through the browser.
  */
-internal class StoreLinks(client: OkHttpClient, private val logger: CodesphereLogger) {
+internal class StoreLinks(
+    client: OkHttpClient,
+    private val logger: CodesphereLogger,
+    private val appLinks: LinkOpener = DeepLinks(null, logger),
+) {
     private val http = client.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
@@ -32,7 +38,7 @@ internal class StoreLinks(client: OkHttpClient, private val logger: CodesphereLo
             http.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
                 val location = response.header("Location")
                 if (response.isRedirect && location != null) {
-                    Resolved.Target(url.resolve(location)?.toString() ?: location)
+                    Resolved.Target(target(url, location))
                 } else {
                     Resolved.Gone
                 }
@@ -64,9 +70,26 @@ internal class StoreLinks(client: OkHttpClient, private val logger: CodesphereLo
     }
 
 
-    private fun openTarget(context: Context, url: String): Boolean {
+    /**
+     * Store links go to the Play Store. Anything else goes through [appLinks] like a notification's
+     * deep link (the app's handler, then this app's VIEW filter, then web links outside).
+     */
+    internal fun openTarget(context: Context, url: String): Boolean {
         storePackage(url)?.let { return openStore(context, it) }
-        return view(context, url)
+        val activity = context.findActivity()
+        if (activity != null) return appLinks.open(activity, url)
+        val opened = when (kind(url)) {
+            Kind.EXTERNAL -> inApp(context, url) || view(context, url)
+            Kind.IN_APP -> inApp(context, url)
+            Kind.ROUTE -> false
+        }
+        if (!opened) logger.log(CodesphereLogger.Level.WARN, "nothing opens the promotion link: $url", null)
+        return opened
+    }
+
+    private fun inApp(context: Context, url: String): Boolean {
+        val uri = runCatching { url.toUri() }.getOrNull() ?: return false
+        return start(context, Intent(Intent.ACTION_VIEW, uri).setPackage(context.packageName))
     }
 
     fun openStore(context: Context, packageName: String): Boolean {
@@ -78,7 +101,7 @@ internal class StoreLinks(client: OkHttpClient, private val logger: CodesphereLo
 
     private fun view(context: Context, url: String): Boolean {
         val uri = runCatching { url.toUri() }.getOrNull() ?: return false
-        if (uri.scheme?.lowercase() !in setOf("http", "https", "market")) return false
+        if (kind(url) != Kind.EXTERNAL) return false
         return start(context, Intent(Intent.ACTION_VIEW, uri))
     }
 
@@ -103,10 +126,27 @@ internal class StoreLinks(client: OkHttpClient, private val logger: CodesphereLo
         data object Failed : Resolved
     }
 
+    /** EXTERNAL may leave the app (http, https, market); IN_APP has another scheme; ROUTE is a bare `/path`. */
+    enum class Kind { EXTERNAL, IN_APP, ROUTE }
+
     companion object {
         const val PLAY_STORE = "com.android.vending"
         const val RESOLVE_TIMEOUT_SECONDS = 8L
         private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
+        private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")
+        private val EXTERNAL_SCHEMES = setOf("http", "https", "market")
+
+        /** A Location starting with one `/` is an app route set in the console, kept as it is. */
+        fun target(request: HttpUrl, location: String): String {
+            val trimmed = location.trim()
+            if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed
+            return request.resolve(trimmed)?.toString() ?: trimmed
+        }
+
+        fun kind(url: String): Kind {
+            val scheme = SCHEME.find(url.trim())?.groupValues?.get(1)?.lowercase() ?: return Kind.ROUTE
+            return if (scheme in EXTERNAL_SCHEMES) Kind.EXTERNAL else Kind.IN_APP
+        }
 
         /** The package of a Play Store link (`play.google.com/store/apps/details?id=…`, `market://details?id=…`). */
         fun storePackage(url: String): String? {
@@ -120,4 +160,13 @@ internal class StoreLinks(client: OkHttpClient, private val logger: CodesphereLo
             return id?.takeIf { PACKAGE.matches(it) }
         }
     }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current != null) {
+        if (current is Activity) return current
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
 }

@@ -275,7 +275,7 @@ public object Codesphere {
             )
         }
 
-        private val storeLinks = StoreLinks(client, logger)
+        private val storeLinks = StoreLinks(client, logger, links)
 
         val promotions: CodespherePromotions by lazy { CodespherePromotions(queue, prefs, storeLinks, launch.state, scope) }
 

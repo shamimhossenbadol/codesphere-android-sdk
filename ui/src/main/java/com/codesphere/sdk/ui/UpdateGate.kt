@@ -27,15 +27,6 @@ import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.launch.UpdatePolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/**
- * Applies the console's update policy around your app:
- * - `force`: replaces [content] with [ForceUpdateScreen] (back closes the app);
- * - `soft`: shows [SoftUpdateDialog] over [content]; "Later" hides it for [snoozeHours] for that version;
- * - `none`: just [content].
- *
- * Works offline from the cached launch payload, and stops blocking once this build reaches the
- * latest version. Put it at the root of your `setContent { MyTheme { UpdateGate { App() } } }`.
- */
 @Composable
 public fun UpdateGate(
     modifier: Modifier = Modifier,
@@ -50,7 +41,6 @@ public fun UpdateGate(
     UpdateGate(policy = policy, modifier = modifier, texts = texts, snoozeHours = snoozeHours, content = content)
 }
 
-/** Same as [UpdateGate] with the policy supplied by you (tests, previews, your own source). */
 @Composable
 public fun UpdateGate(
     policy: UpdatePolicy,
@@ -64,7 +54,7 @@ public fun UpdateGate(
     AnimatedContent(
         targetState = blocked,
         transitionSpec = {
-            fadeIn(CodesphereMotion.fadeIn(320)) togetherWith fadeOut(CodesphereMotion.exit(200))
+            fadeIn(CodesphereMotion.soft(CodesphereMotion.SLOW_MILLIS)) togetherWith fadeOut(CodesphereMotion.exit())
         },
         label = "UpdateGate",
         modifier = modifier,
@@ -101,7 +91,6 @@ public fun UpdateGate(
     )
 }
 
-/** Opens the store page: the Play Store app when possible, otherwise the link in the browser. */
 @Composable
 public fun rememberStoreOpener(): (String?) -> Unit {
     val context = LocalContext.current
@@ -125,7 +114,7 @@ internal fun openStore(context: Context, storeUrl: String?) {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         } catch (_: ActivityNotFoundException) {
-            // Try the next way.
+
         }
     }
 }
