@@ -25,6 +25,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.auth.AuthResult
+import com.codesphere.sdk.auth.FieldProblem
+import com.codesphere.sdk.auth.SignupForm
+import com.codesphere.sdk.auth.profileErrors
+import com.codesphere.sdk.ui.SignupFields
 import kotlinx.coroutines.launch
 
 /** Minimal account flow: the SDK holds the logic, the app owns the screens. */
@@ -36,12 +40,18 @@ internal fun AccountDemo() {
     var email by remember { mutableStateOf("") }
     val passwordState = rememberTextFieldState()
     var status by remember { mutableStateOf("") }
+    var profile by remember { mutableStateOf(mapOf<String, Any?>()) }
+    var problems by remember { mutableStateOf(mapOf<String, FieldProblem>()) }
+    var serverErrors by remember { mutableStateOf(mapOf<String, String>()) }
 
     fun show(result: AuthResult) {
         status = when (result) {
             is AuthResult.SignedIn -> "Signed in as ${result.user.email}"
             is AuthResult.NeedsProfile -> "This app needs: ${result.missing.joinToString()} (fill them and log in again)"
-            is AuthResult.Failed -> "Failed: ${result.error.rawCode} ${result.error.details}"
+            is AuthResult.Failed -> {
+                serverErrors = result.error.profileErrors
+                "Failed: ${result.error.rawCode} ${result.error.details}"
+            }
         }
     }
 
@@ -68,9 +78,20 @@ internal fun AccountDemo() {
                 label = { Text("Password") },
                 modifier = Modifier.fillMaxWidth(),
             )
+            val fields = config?.signupFields.orEmpty()
+            SignupFields(
+                fields = fields,
+                values = profile,
+                onValueChange = { key, value -> profile = profile + (key to value); serverErrors = serverErrors - key },
+                problems = problems,
+                serverErrors = serverErrors,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { scope.launch { show(Codesphere.auth.logIn(email, passwordState.text.toString())) } }) { Text("Log in") }
-                OutlinedButton(onClick = { scope.launch { show(Codesphere.auth.signUp(email, passwordState.text.toString())) } }) { Text("Sign up") }
+                Button(onClick = { scope.launch { show(Codesphere.auth.logIn(email, passwordState.text.toString(), profile.takeIf { it.isNotEmpty() })) } }) { Text("Log in") }
+                OutlinedButton(onClick = {
+                    problems = SignupForm.validate(config?.signupFields.orEmpty(), profile)
+                    if (problems.isEmpty()) scope.launch { show(Codesphere.auth.signUp(email, passwordState.text.toString(), profile)) }
+                }) { Text("Sign up") }
             }
         }
         if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)

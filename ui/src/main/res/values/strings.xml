@@ -6,4 +6,23 @@
     <string name="cs_update_force_body">This version is no longer supported. Please update to keep using the app.</string>
     <string name="cs_update_now">Update</string>
     <string name="cs_update_later">Later</string>
+    <string name="cs_promo_open">Open</string>
+    <string name="cs_promo_not_now">Not now</string>
+    <string name="cs_notifications_mark_all">Mark all as read</string>
+    <string name="cs_notifications_empty">No notifications yet</string>
+    <string name="cs_notifications_error">Could not load notifications. Check your connection.</string>
+    <string name="cs_retry">Try again</string>
+    <string name="cs_more_apps_title">More apps</string>
+    <string name="cs_more_apps_get">Get</string>
+    <string name="cs_more_apps_open">Open</string>
+    <string name="cs_field_optional">(optional)</string>
+    <string name="cs_field_required">Required</string>
+    <string name="cs_field_too_short">At least %1$s characters</string>
+    <string name="cs_field_too_long">At most %1$s characters</string>
+    <string name="cs_field_not_number">Enter a number</string>
+    <string name="cs_field_too_small">At least %1$s</string>
+    <string name="cs_field_too_large">At most %1$s</string>
+    <string name="cs_field_invalid_date">Choose a valid date</string>
+    <string name="cs_field_invalid_phone">Enter a valid phone number</string>
+    <string name="cs_field_choose">Choose one</string>
 </resources>

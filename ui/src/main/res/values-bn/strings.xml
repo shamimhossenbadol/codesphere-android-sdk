@@ -6,4 +6,23 @@
     <string name="cs_update_force_body">এই সংস্করণটি আর সমর্থিত নয়। অ্যাপটি ব্যবহার চালিয়ে যেতে আপডেট করুন।</string>
     <string name="cs_update_now">আপডেট করুন</string>
     <string name="cs_update_later">পরে</string>
+    <string name="cs_promo_open">খুলুন</string>
+    <string name="cs_promo_not_now">এখন নয়</string>
+    <string name="cs_notifications_mark_all">সব পড়া হয়েছে</string>
+    <string name="cs_notifications_empty">এখনও কোনো বিজ্ঞপ্তি নেই</string>
+    <string name="cs_notifications_error">বিজ্ঞপ্তি আনা যায়নি। ইন্টারনেট সংযোগ দেখুন।</string>
+    <string name="cs_retry">আবার চেষ্টা করুন</string>
+    <string name="cs_more_apps_title">আরও অ্যাপ</string>
+    <string name="cs_more_apps_get">নিন</string>
+    <string name="cs_more_apps_open">খুলুন</string>
+    <string name="cs_field_optional">(ঐচ্ছিক)</string>
+    <string name="cs_field_required">আবশ্যক</string>
+    <string name="cs_field_too_short">কমপক্ষে %1$s অক্ষর</string>
+    <string name="cs_field_too_long">সর্বোচ্চ %1$s অক্ষর</string>
+    <string name="cs_field_not_number">একটি সংখ্যা লিখুন</string>
+    <string name="cs_field_too_small">কমপক্ষে %1$s</string>
+    <string name="cs_field_too_large">সর্বোচ্চ %1$s</string>
+    <string name="cs_field_invalid_date">সঠিক তারিখ বেছে নিন</string>
+    <string name="cs_field_invalid_phone">সঠিক ফোন নম্বর লিখুন</string>
+    <string name="cs_field_choose">একটি বেছে নিন</string>
 </resources>

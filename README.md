@@ -8,7 +8,7 @@ rewrites headers, retries, launch handling, update prompts, accounts, push or an
 - **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
   with soft spring motion. Each piece can be replaced by your own design.
 
-Status: **0.1.0 in progress, milestones 1–5 of 7 done** (core client, launch, update policy, update UI, analytics, accounts, push and notifications, promotions and more apps).
+Status: **0.1.0 in progress, milestones 1–6 of 7 done** (everything except the 0.1.0 release tag).
 The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
 
 ## Install
@@ -221,6 +221,38 @@ setContent {
 - English and Bangla texts built in; pass `UpdateTexts(...)` to use your own.
 - `SoftUpdateDialog`, `ForceUpdateScreen` and `CodesphereDialog` (the animated dialog base) are public,
   so you can use the same motion for your own dialogs.
+
+## Ready-made pieces (`ui`)
+
+Each one is themed by your `MaterialTheme`, uses the same soft motion, has English and Bangla texts
+(overridable), and can be replaced by your own design built on `core`.
+
+```kotlin
+setContent {
+    MyTheme {
+        UpdateGate {
+            App()
+            PromotionDialog()          // shows the launch promotion and reports it
+        }
+    }
+}
+
+NotificationList(onItemClick = null) // paged, pull to refresh, unread dots, mark all read
+MoreAppsRow()                        // horizontal icons; MoreAppsList() for rows with Get / Open
+
+var profile by remember { mutableStateOf(mapOf<String, Any?>()) }
+SignupFields(
+    fields = Codesphere.auth.config.value?.signupFields.orEmpty(),
+    values = profile,
+    onValueChange = { key, value -> profile = profile + (key to value) },
+    problems = SignupForm.validate(fields, profile),  // after the first send attempt
+    serverErrors = lastError?.profileErrors.orEmpty(),
+)
+Codesphere.auth.signUp(email, password, profile)
+```
+
+`NotificationList` is a lazy list: give it the screen (or a fixed height), not a scrolling parent.
+Images (promotion art, icons, thumbnails) load with a disk and memory cache; no extra library.
 
 ## Calling any endpoint (modules included)
 

@@ -2,6 +2,20 @@
 
 ## Unreleased (0.1.0)
 
+### Milestone 6: ready-made UI (`ui`)
+
+- `PromotionDialog()`: the launch promotion in the animated `CodesphereDialog`, image fading in, reports
+  shown / Not now / close / click by itself.
+- `NotificationList()`: paged list (loads more while scrolling), pull to refresh, unread dot that fades
+  out on read, relative times, thumbnails, "Mark all as read", empty and error states with retry,
+  staggered arrival; a tap opens the deep link or calls `onItemClick`.
+- `MoreAppsRow()` (horizontal icons) and `MoreAppsList()` (rows with Get / Open); nothing drawn when empty.
+- `SignupFields(fields, values, onValueChange, problems, serverErrors)`: every console field type (text,
+  number, phone, date picker, choice menu, switch) with English / Bangla error texts.
+- Built-in image loading (disk + memory cache, downsampled) without an extra library.
+- Texts for every piece overridable (`PromotionTexts`, `NotificationTexts`, `MoreAppsTexts`).
+- Sample uses all of them.
+
 ### Milestone 5: promotions and more apps
 
 - `Codesphere.promotions`: `current` (only from a fresh launch answer, never the offline cache),

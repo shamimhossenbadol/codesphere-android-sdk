@@ -43,6 +43,7 @@ import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.launch.LaunchState
 import com.codesphere.sdk.launch.UpdatePolicy
+import com.codesphere.sdk.ui.PromotionDialog
 import com.codesphere.sdk.ui.UpdateGate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -64,7 +65,10 @@ private fun Root() {
             Home(onDemo = { demo = it })
         }
     } else if (Codesphere.isInitialized) {
-        UpdateGate { Home(onDemo = { demo = it }) }
+        UpdateGate {
+            Home(onDemo = { demo = it })
+            PromotionDialog()
+        }
     } else {
         Home(onDemo = { demo = it })
     }

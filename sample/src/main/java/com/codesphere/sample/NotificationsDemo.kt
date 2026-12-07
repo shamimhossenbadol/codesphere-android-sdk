@@ -27,6 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.push.NotificationItem
+import com.codesphere.sdk.ui.CodesphereDialog
+import com.codesphere.sdk.ui.NotificationList
+import androidx.compose.foundation.layout.height
 import kotlinx.coroutines.launch
 
 /** Push state and the in-app list: the SDK keeps the state, the app draws it. */
@@ -40,6 +43,11 @@ internal fun NotificationsDemo() {
     val items = remember { mutableStateListOf<NotificationItem>() }
     var nextBefore by remember { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf("") }
+    var showList by remember { mutableStateOf(false) }
+
+    CodesphereDialog(visible = showList, onDismissRequest = { showList = false }) {
+        NotificationList(modifier = Modifier.height(480.dp))
+    }
 
     fun load(more: Boolean) {
         scope.launch {
@@ -70,6 +78,7 @@ internal fun NotificationsDemo() {
                 Button(onClick = { scope.launch { Codesphere.push.requestPermission(activity) } }) { Text("Allow") }
             }
             Button(onClick = { load(more = false) }) { Text("Load list") }
+            OutlinedButton(onClick = { showList = true }) { Text("Ready-made list") }
             OutlinedButton(onClick = {
                 Codesphere.notifications.markAllRead()
                 items.replaceAll { it.copy(read = true) }
