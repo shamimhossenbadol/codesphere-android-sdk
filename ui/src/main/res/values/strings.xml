@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cs_update_soft_title">A new version is ready</string>
+    <string name="cs_update_soft_body">Update to get the latest features and fixes.</string>
+    <string name="cs_update_force_title">Update required</string>
+    <string name="cs_update_force_body">This version is no longer supported. Please update to keep using the app.</string>
+    <string name="cs_update_now">Update</string>
+    <string name="cs_update_later">Later</string>
+</resources>

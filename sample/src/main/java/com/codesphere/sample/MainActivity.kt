@@ -1,0 +1,149 @@
+package com.codesphere.sample
+
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.codesphere.sdk.Codesphere
+import com.codesphere.sdk.api.ApiResult
+import com.codesphere.sdk.launch.LaunchState
+import com.codesphere.sdk.launch.UpdatePolicy
+import com.codesphere.sdk.ui.UpdateGate
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContent { SampleTheme { Root() } }
+    }
+}
+
+@Composable
+private fun Root() {
+    // Demo override so the dialogs can be previewed without changing the console.
+    var demo by remember { mutableStateOf<UpdatePolicy?>(null) }
+    if (demo != null) {
+        UpdateGate(policy = demo!!, snoozeHours = 0, onUpdate = { demo = null }) {
+            Home(onDemo = { demo = it })
+        }
+    } else if (Codesphere.isInitialized) {
+        UpdateGate { Home(onDemo = { demo = it }) }
+    } else {
+        Home(onDemo = { demo = it })
+    }
+}
+
+@Composable
+private fun Home(onDemo: (UpdatePolicy) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var apiResult by remember { mutableStateOf("—") }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("Codesphere SDK ${Codesphere.VERSION}", style = MaterialTheme.typography.headlineSmall)
+
+            if (!Codesphere.isInitialized) {
+                InfoCard("Not configured", "Add codesphere.apiKey (and codesphere.baseUrl) to local.properties, then rebuild.")
+            } else {
+                val launch by Codesphere.launch.collectAsStateWithLifecycle()
+                val update by Codesphere.update.collectAsStateWithLifecycle()
+                InfoCard("Launch", describe(launch))
+                InfoCard("Update policy", update.toString())
+                InfoCard("Install id", Codesphere.installId)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = { Codesphere.refresh() }) { Text("Refresh launch") }
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            apiResult = when (val r = Codesphere.api.get<JsonElement>("notifications")) {
+                                is ApiResult.Ok -> r.data.toString().take(400)
+                                is ApiResult.Err -> r.error.toString()
+                            }
+                        }
+                    }) { Text("GET /notifications") }
+                }
+                InfoCard("API result", apiResult)
+            }
+
+            Text("Preview the update UI", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { onDemo(UpdatePolicy.Soft(latestVersion = 999, storeUrl = null)) }) { Text("Soft update") }
+                OutlinedButton(onClick = { onDemo(UpdatePolicy.Force(latestVersion = 999, storeUrl = null)) }) { Text("Force update") }
+            }
+        }
+    }
+}
+
+private fun describe(state: LaunchState): String = when (state) {
+    LaunchState.Loading -> "Loading…"
+    is LaunchState.Failed -> "Failed: ${state.error}"
+    is LaunchState.Ready -> buildString {
+        append(if (state.fromCache) "Ready (cached)" else "Ready (fresh)")
+        state.lastError?.let { append("\nlast error: ").append(it.rawCode) }
+        val p = state.payload
+        append("\ndevice: ").append(p.device?.id).append(if (p.device?.isNew == true) " (new)" else "")
+        append("\nauth: ").append(p.config.auth.mode).append(" / session ").append(p.config.auth.session)
+        append("\ntopics: ").append(p.config.topics.joinToString())
+        append("\nunread: ").append(p.notificationsUnread)
+        append("\npromotion: ").append(p.promotion?.title ?: "none")
+        append("\nmore apps: ").append(p.moreApps?.items?.size ?: 0)
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, body: String) {
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(body, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
+        }
+    }
+}
+
+@Composable
+private fun SampleTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val scheme = when {
+        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}

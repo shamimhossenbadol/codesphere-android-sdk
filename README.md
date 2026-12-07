@@ -1,0 +1,139 @@
+# Codesphere Android SDK
+
+One library every Codesphere app adds in a few lines. It talks to the Codesphere Console so that no app
+rewrites headers, retries, launch handling, update prompts, accounts, push or analytics again.
+
+- **`core`**: no UI. The API client, launch payload, update policy (and next: analytics queue, accounts,
+  push, notifications, promotions, more apps).
+- **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
+  with soft spring motion. Each piece can be replaced by your own design.
+
+Status: **0.1.0 in progress, milestone 1 of 7 done** (core client, launch, update policy, update UI).
+The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
+
+## Install
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://jitpack.io")
+    }
+}
+
+// app/build.gradle.kts
+dependencies {
+    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:core:<version>")
+    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:ui:<version>") // optional
+}
+```
+
+`<version>` is a release tag, or a commit hash while 0.1.0 is not tagged yet.
+
+Requirements: minSdk 24, Java 17, Kotlin 2.x. No core library desugaring needed.
+
+## Start
+
+```kotlin
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Codesphere.init(this, CodesphereConfig(apiKey = BuildConfig.CODESPHERE_KEY))
+    }
+}
+```
+
+Keep the key out of source control: put it in `local.properties` or a CI secret and expose it through
+`buildConfigField`. That is all the setup. The SDK then:
+
+- shows the **cached launch payload at once**, so the app works offline;
+- calls `/bootstrap` when the app comes to the foreground (not when a background service wakes the
+  process, so opens are counted honestly) and again after 30+ minutes in the background;
+- retries network errors, 500 and 503 with backoff (2 s → 5 min, jitter), waits `Retry-After` on 429,
+  and stops calling for a day on `app_archived`;
+- corrects a wrong phone clock from `meta.server_time`;
+- keeps the install id and its files in `noBackupFilesDir`, so a restored phone never reuses them.
+
+## Launch state and update policy
+
+```kotlin
+Codesphere.launch.collect { state ->
+    when (state) {
+        LaunchState.Loading -> showSplash()
+        is LaunchState.Ready -> render(state.payload)   // state.fromCache while offline or retrying
+        is LaunchState.Failed -> showError(state.error) // only when there is no cache at all
+    }
+}
+
+Codesphere.update // StateFlow<UpdatePolicy>: None | Soft(latestVersion, storeUrl) | Force(...)
+Codesphere.refresh() // call /bootstrap now (after sign-in, pull to refresh)
+```
+
+The update policy stops blocking by itself once the installed build reaches `latest_version`, even
+from an old cached payload.
+
+## Update UI (`ui`)
+
+```kotlin
+setContent {
+    MyTheme {
+        UpdateGate { App() }
+    }
+}
+```
+
+- `force` → full-screen **Update required** with a softly breathing badge; back closes the app.
+- `soft` → **A new version is ready** dialog; "Later" hides it for 72 h for that version.
+- English and Bangla texts built in; pass `UpdateTexts(...)` to use your own.
+- `SoftUpdateDialog`, `ForceUpdateScreen` and `CodesphereDialog` (the animated dialog base) are public,
+  so you can use the same motion for your own dialogs.
+
+## Calling any endpoint (modules included)
+
+Modules such as Islamic PDF are server APIs under `/api/v1/m/<slug>`. Call them through `Codesphere.api`,
+which adds the headers and the token, parses the envelope, maps errors and retries safely. A new module
+needs only its data classes in the app, never an SDK release.
+
+```kotlin
+@Serializable data class Home(val sliders: List<Slider>, val categories: List<Category>)
+
+when (val result = Codesphere.api.get<Home>("m/islamic-pdf/home")) {
+    is ApiResult.Ok -> show(result.data)
+    is ApiResult.Err -> when (result.error.code) {
+        ErrorCode.NETWORK -> showOffline()
+        ErrorCode.VALIDATION_FAILED -> showFieldErrors(result.error.details)
+        else -> showGenericError(result.error.requestId)
+    }
+}
+
+val body = Codesphere.api.body(NewComment(commentText = "…"))
+Codesphere.api.post<Comment>("m/islamic-pdf/books/12/comments", body)
+```
+
+Rules the client follows from the console contract:
+
+- unknown response fields are ignored; unknown enum values become the safe default;
+- branch on `error.code`, never on the HTTP status; `error.message` is for logs;
+- GET, PUT and DELETE retry network errors, 500 and 503. POST and PATCH retry only when the server
+  surely did not receive the call (connection refused, DNS, 503), so nothing is created twice;
+- bodies over 256 KB are refused on the phone (`PAYLOAD_TOO_LARGE`);
+- paths are relative to the API root; absolute URLs and `..` are refused.
+
+## Develop
+
+```bash
+./gradlew :core:testDebugUnitTest :core:lintRelease :ui:lintRelease :sample:assembleRelease
+```
+
+The `sample` app reads `codesphere.apiKey` and `codesphere.baseUrl` from `local.properties`
+(default base URL `http://10.0.2.2:3000/api/v1/`, the console's `npm run dev` from an emulator).
+It shows the live launch state and has buttons to preview the update dialog and screen.
+
+Lint warnings fail the build. The public API uses Kotlin explicit API mode.
+
+## Release
+
+Tag a version (`0.1.0`); JitPack builds `core` and `ui` from the tag using `jitpack.yml`.
+See [CHANGELOG.md](CHANGELOG.md).

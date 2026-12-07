@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cs_update_soft_title">নতুন সংস্করণ এসেছে</string>
+    <string name="cs_update_soft_body">নতুন ফিচার ও উন্নতি পেতে অ্যাপটি আপডেট করুন।</string>
+    <string name="cs_update_force_title">আপডেট প্রয়োজন</string>
+    <string name="cs_update_force_body">এই সংস্করণটি আর সমর্থিত নয়। অ্যাপটি ব্যবহার চালিয়ে যেতে আপডেট করুন।</string>
+    <string name="cs_update_now">আপডেট করুন</string>
+    <string name="cs_update_later">পরে</string>
+</resources>
