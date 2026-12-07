@@ -115,6 +115,8 @@ private fun Home(onDemo: (UpdatePolicy) -> Unit) {
                     })
                 }
                 InfoCard("Events tracked here", "$tracked (sent with the next launch: refresh, or reopen after 30 min)")
+
+                AccountDemo()
             }
 
             Text("Preview the update UI", style = MaterialTheme.typography.titleMedium)

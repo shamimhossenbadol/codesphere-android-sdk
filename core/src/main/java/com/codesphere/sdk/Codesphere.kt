@@ -14,6 +14,9 @@ import com.codesphere.sdk.internal.DeviceInfo
 import com.codesphere.sdk.internal.EventFactory
 import com.codesphere.sdk.internal.LaunchQueue
 import com.codesphere.sdk.internal.SessionTracker
+import com.codesphere.sdk.internal.KeystoreCipher
+import com.codesphere.sdk.internal.TokenStore
+import com.codesphere.sdk.auth.CodesphereAuth
 import com.codesphere.sdk.internal.FileKeyValueStore
 import com.codesphere.sdk.internal.FilePayloadStore
 import com.codesphere.sdk.internal.HttpEngine
@@ -76,6 +79,9 @@ public object Codesphere {
     /** Authenticated client for any endpoint, module APIs included. */
     public val api: CodesphereApi get() = require().api
 
+    /** Accounts: sign-up, login, profile, passwords, sign-out, account deletion. */
+    public val auth: CodesphereAuth get() = require().auth
+
     /** This install's id (`X-Install-Id`). */
     public val installId: String get() = require().device.installId
 
@@ -119,8 +125,7 @@ public object Codesphere {
         private val prefs = FileKeyValueStore(files.file("state.properties"))
         val device = DeviceInfo(context, prefs)
 
-        @Volatile
-        private var token: String? = null
+        private val tokens = TokenStore(prefs, KeystoreCipher(), config.logger)
 
         private val clock = ServerClock()
 
@@ -166,12 +171,12 @@ public object Codesphere {
                 .build(),
             baseUrl = normalize(config.baseUrl),
             headers = { device.headers() + ("X-App-Key" to config.apiKey) },
-            token = { token },
+            token = { tokens.current() },
             clock = clock,
             logger = config.logger,
             isArchived = { launch.archived() },
             onArchived = { launch.markArchived() },
-            onAuthRequired = { token = null },
+            onAuthRequired = { tokens.set(null) },
         )
 
         val api = CodesphereApi(engine, config.retry)
@@ -189,7 +194,7 @@ public object Codesphere {
             prefs = prefs,
             currentVersion = device.versionCode,
             logger = config.logger,
-            onSessionInvalid = { token = null },
+            onSessionInvalid = { tokens.set(null) },
             queue = object : LaunchQueue {
                 // Analytics off: send nothing; the queue was cleared when it was turned off.
                 override fun prepare() = if (analyticsEnabled) queue.prepare() else JsonObject(emptyMap())
@@ -198,10 +203,15 @@ public object Codesphere {
             },
         )
 
+        val auth: CodesphereAuth by lazy { CodesphereAuth(engine, tokens, launch, device::launchBody, scope) }
+
         fun start() {
             launch.start()
             // Load the queue and report a session the last process left open, before the first launch.
-            scope.launch(serial) { sessions.recover() }
+            scope.launch(serial) {
+                tokens.ensureLoaded() // Keystore work off the main thread, before the first call
+                sessions.recover()
+            }
             val observer = object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     // Session first, so a session that just ended rides on this launch call.

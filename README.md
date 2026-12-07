@@ -3,12 +3,12 @@
 One library every Codesphere app adds in a few lines. It talks to the Codesphere Console so that no app
 rewrites headers, retries, launch handling, update prompts, accounts, push or analytics again.
 
-- **`core`**: no UI. The API client, launch payload, update policy, analytics (next: accounts,
+- **`core`**: no UI. The API client, launch payload, update policy, analytics, accounts (next:
   push, notifications, promotions, more apps).
 - **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
   with soft spring motion. Each piece can be replaced by your own design.
 
-Status: **0.1.0 in progress, milestones 1–2 of 7 done** (core client, launch, update policy, update UI, analytics queue).
+Status: **0.1.0 in progress, milestones 1–3 of 7 done** (core client, launch, update policy, update UI, analytics, accounts).
 The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
 
 ## Install
@@ -92,6 +92,47 @@ Codesphere.analyticsEnabled = false // per-install opt-out, saved on the phone
   or prop, instead of the server dropping it silently: snake_case name ≤ 60 chars; ≤ 20 snake_case
   props; values string ≤ 200 / number / boolean / enum; ≤ 2000 chars as JSON.
 - Event times use the server-corrected clock, so a phone with a wrong date still reports true times.
+
+## Accounts
+
+One email + password works in every Codesphere app. Design your own screens; `Codesphere.auth`
+holds the logic and the token.
+
+```kotlin
+when (val r = Codesphere.auth.logIn(email, password)) {
+    is AuthResult.SignedIn -> goHome(r.user)
+    is AuthResult.NeedsProfile -> showFields(r.fields)  // first sign-in to this app: then
+                                                         // logIn(email, password, profile = values)
+    is AuthResult.Failed -> when (r.error.code) {
+        ErrorCode.AUTH_INVALID -> showWrongPassword()
+        ErrorCode.CONFLICT -> showAlreadyRegistered()
+        ErrorCode.VALIDATION_FAILED -> showFieldErrors(r.error.details, r.error.profileErrors)
+        ErrorCode.RATE_LIMITED -> showTryAgainIn(r.error.retryAfterSeconds)
+        else -> showGenericError()
+    }
+}
+
+Codesphere.auth.signUp(email, password, profile = mapOf("name" to "Rahim", "district" to "Dhaka"))
+Codesphere.auth.user            // StateFlow<LaunchUser?>: email, this app's profile, missing fields
+Codesphere.auth.config          // StateFlow<AuthConfig?>: mode (none/optional/required), sign-up fields
+Codesphere.auth.updateProfile(mapOf("district" to "Khulna"))
+Codesphere.auth.requestPasswordReset(email)        // e-mails a 6-digit code
+Codesphere.auth.resetPassword(email, code, newPassword)
+Codesphere.auth.changePassword(current, new)
+Codesphere.auth.logOut()                           // always signs out on the phone, even offline
+Codesphere.auth.deleteAccount(password)
+```
+
+- The token is encrypted with an AES-256-GCM key kept in the Android Keystore, in no-backup storage.
+  It is never written into the cached launch payload.
+- Every call carries it, module calls included. When the server rejects it (`auth_required`, or
+  `session: invalid` on launch) the SDK signs out by itself and `auth.user` turns `null`.
+- Sign-up and login answer with the launch payload, so `Codesphere.launch` is fresh right after.
+- `SignupForm.validate(fields, values)` checks sign-up fields with the console's exact rules
+  (lengths, number ranges, real dates, phone pattern, choice options) and returns a `FieldProblem`
+  per field, so forms can show errors before sending.
+- Email and password length (8–128) are checked on the phone first; 429 is returned at once with
+  `retryAfterSeconds` so the UI can say when to try again.
 
 ## Update UI (`ui`)
 

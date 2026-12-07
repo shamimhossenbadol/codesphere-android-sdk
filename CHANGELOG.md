@@ -2,6 +2,18 @@
 
 ## Unreleased (0.1.0)
 
+### Milestone 3: accounts
+
+- `Codesphere.auth`: `signUp`, `logIn` (with the `NeedsProfile` step for a first sign-in to this app),
+  `updateProfile`, `requestPasswordReset`, `resetPassword`, `changePassword`, `logOut`, `deleteAccount`;
+  `user` and `config` flows; `isSignedIn`.
+- Token encrypted with an Android Keystore AES-256-GCM key (fallback to app-private storage on a broken
+  Keystore), loaded off the main thread, never cached in the launch payload; signed out automatically on
+  `auth_required` or `session: invalid`.
+- `SignupForm` / `FieldProblem`: sign-up field checks with the console's rules; `ApiError.profileErrors`.
+- Sign-up and login carry the device details and refresh the launch state from their answer.
+- Sample: account demo with the current secure password field.
+
 ### Milestone 2: analytics queue
 
 - `Codesphere.track(name, props)` with the console's rules checked on the phone; `Codesphere.analyticsEnabled` opt-out.

@@ -182,6 +182,28 @@ internal class LaunchController(
         }
     }
 
+    /**
+     * A launch payload that came from another call (sign-up, login): use it like a fresh `/bootstrap`
+     * answer. The token is never cached with it.
+     */
+    suspend fun accept(data: JsonObject) = onSuccess(JsonObject(data - "token"))
+
+    /** Changes the cached payload (e.g. the user after a profile edit or sign-out) and republishes it. */
+    suspend fun editCached(edit: (JsonObject) -> JsonObject) {
+        mutex.withLock {
+            val raw = cachedRaw ?: return
+            val edited = edit(raw)
+            val payload = decode(edited) ?: return
+            cachedRaw = edited
+            runCatching { payloadStore.write(CodesphereJson.encodeToString(JsonElement.serializer(), edited)) }
+                .onFailure { logger.log(CodesphereLogger.Level.WARN, "could not cache the launch payload", it) }
+            _state.value = when (val s = _state.value) {
+                is LaunchState.Ready -> s.copy(payload = payload)
+                else -> LaunchState.Ready(payload, fromCache = true)
+            }
+        }
+    }
+
     private fun publishFailure(error: ApiError) {
         val cached = cachedRaw?.let(::decode)
         _state.value = when {
