@@ -6,6 +6,7 @@
     <string name="cs_update_force_body">This version is no longer supported. Please update to keep using the app.</string>
     <string name="cs_update_now">Update</string>
     <string name="cs_update_later">Later</string>
+    <string name="cs_update_badge">Update available</string>
     <string name="cs_promo_open">Open</string>
     <string name="cs_promo_not_now">Not now</string>
     <string name="cs_notifications_mark_all">Mark all as read</string>

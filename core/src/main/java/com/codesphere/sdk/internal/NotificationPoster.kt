@@ -89,6 +89,10 @@ internal class NotificationPoster(
         } catch (e: SecurityException) {
             logger.log(CodesphereLogger.Level.WARN, "notification not shown: permission missing", e)
             false
+        } catch (e: RuntimeException) {
+            // A bad icon or channel set by the app: skip this notification, never crash the app.
+            logger.log(CodesphereLogger.Level.ERROR, "notification not shown", e)
+            false
         }
     }
 
@@ -98,11 +102,14 @@ internal class NotificationPoster(
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
 
+    /**
+     * The app's icon choice, else the SDK's bell. Never the launcher icon (Android draws a coloured
+     * icon as a white blob) and never 0 (Android refuses the notification).
+     */
     private fun smallIcon(): Int {
         if (config.smallIcon != 0) return config.smallIcon
-        val meta = metaData()
-        val fromMeta = meta?.getInt(META_ICON, 0) ?: 0
-        return if (fromMeta != 0) fromMeta else app.applicationInfo.icon
+        val fromMeta = metaData()?.getInt(META_ICON, 0) ?: 0
+        return if (fromMeta != 0) fromMeta else R.drawable.cs_ic_notification
     }
 
     private fun color(): Int? {

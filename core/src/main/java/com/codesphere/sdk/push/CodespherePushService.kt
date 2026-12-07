@@ -18,11 +18,20 @@ import com.google.firebase.messaging.RemoteMessage
 public open class CodespherePushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        if (Codesphere.isInitialized) Codesphere.push.onNewToken(token)
+        safely { if (Codesphere.isInitialized) Codesphere.push.onNewToken(token) }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        if (Codesphere.isInitialized) Codesphere.push.handle(message)
+        safely { if (Codesphere.isInitialized) Codesphere.push.handle(message) }
+    }
+
+    // This runs on Firebase's thread: an error here would close the app, so it is logged and dropped.
+    private inline fun safely(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            android.util.Log.e("Codesphere", "push not handled", e)
+        }
     }
 }

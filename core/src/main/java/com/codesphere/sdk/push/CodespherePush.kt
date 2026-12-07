@@ -104,15 +104,18 @@ public class CodespherePush internal constructor(
         val notification = message.notification
         if (config.showInForeground && isAvailable && notification != null) {
             val title = notification.title?.takeIf { it.isNotBlank() } ?: return true
-            poster.show(
-                PushContent(
-                    open = open.copy(key = key),
-                    title = title,
-                    body = notification.body,
-                    imageUrl = notification.imageUrl?.toString(),
-                    channelId = notification.channelId,
-                ),
-            )
+            // Never let showing it break the caller (often Firebase's thread).
+            runCatching {
+                poster.show(
+                    PushContent(
+                        open = open.copy(key = key),
+                        title = title,
+                        body = notification.body,
+                        imageUrl = notification.imageUrl?.toString(),
+                        channelId = notification.channelId,
+                    ),
+                )
+            }
         }
         return true
     }

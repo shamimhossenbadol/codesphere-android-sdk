@@ -2,6 +2,16 @@
 
 ## Unreleased (0.1.0)
 
+### Fixes and polish
+
+- Fixed: a push arriving while the app was open could close the app when the app had no notification
+  icon set (Android refuses icon 0). The SDK now falls back to its own bell icon, and showing a push can
+  never crash the app: any error is logged and that notification is skipped.
+- Soft update dialog redesigned: gradient hero with slowly drifting colour glows, floating badge with a
+  halo, "Update available" pill, staggered entry, pill button that springs on press. The force-update
+  screen got the same badge, glow and button. New `UpdateTexts.badge`; `CodesphereDialog` takes
+  `contentPadding`.
+
 ### Debug logging
 
 - `CodesphereConfig(debug = BuildConfig.DEBUG)`: every request and answer in Logcat (`tag:Codesphere`) as

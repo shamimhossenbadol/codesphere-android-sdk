@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,14 +36,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
-/**
- * The base of every Codesphere dialog: a scrim that fades, a card that springs up from slightly
- * below and smaller, and a quick fade-out that runs to the end before the window closes.
- * Themed by your [MaterialTheme]; use it for your own dialogs too.
- *
- * @param visible drive it with state; the exit animation plays when this turns false.
- * @param onDismissRequest back press (if [dismissOnBack]) or a tap on the scrim (if [dismissOnScrimTap]).
- */
 @Composable
 public fun CodesphereDialog(
     visible: Boolean,
@@ -50,6 +43,7 @@ public fun CodesphereDialog(
     modifier: Modifier = Modifier,
     dismissOnBack: Boolean = true,
     dismissOnScrimTap: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(24.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = remember { MutableTransitionState(false) }
@@ -65,7 +59,6 @@ public fun CodesphereDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        // We draw our own scrim and motion: switch off the window's dim and its stock animation.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             window?.setDimAmount(0f)
@@ -119,7 +112,7 @@ public fun CodesphereDialog(
                     }
                     .semantics { dialog() },
             ) {
-                Column(Modifier.padding(24.dp), content = content)
+                Column(Modifier.padding(contentPadding), content = content)
             }
         }
     }

@@ -6,6 +6,7 @@
     <string name="cs_update_force_body">এই সংস্করণটি আর সমর্থিত নয়। অ্যাপটি ব্যবহার চালিয়ে যেতে আপডেট করুন।</string>
     <string name="cs_update_now">আপডেট করুন</string>
     <string name="cs_update_later">পরে</string>
+    <string name="cs_update_badge">আপডেট এসেছে</string>
     <string name="cs_promo_open">খুলুন</string>
     <string name="cs_promo_not_now">এখন নয়</string>
     <string name="cs_notifications_mark_all">সব পড়া হয়েছে</string>
