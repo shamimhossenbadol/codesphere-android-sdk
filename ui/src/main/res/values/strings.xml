@@ -9,6 +9,8 @@
     <string name="cs_update_badge">Update available</string>
     <string name="cs_promo_open">Open</string>
     <string name="cs_promo_not_now">Not now</string>
+    <string name="cs_promo_badge">Featured</string>
+    <string name="cs_promo_close">Close</string>
     <string name="cs_notifications_mark_all">Mark all as read</string>
     <string name="cs_notifications_empty">No notifications yet</string>
     <string name="cs_notifications_error">Could not load notifications. Check your connection.</string>

@@ -9,6 +9,8 @@
     <string name="cs_update_badge">আপডেট এসেছে</string>
     <string name="cs_promo_open">খুলুন</string>
     <string name="cs_promo_not_now">এখন নয়</string>
+    <string name="cs_promo_badge">বিশেষ</string>
+    <string name="cs_promo_close">বন্ধ করুন</string>
     <string name="cs_notifications_mark_all">সব পড়া হয়েছে</string>
     <string name="cs_notifications_empty">এখনও কোনো বিজ্ঞপ্তি নেই</string>
     <string name="cs_notifications_error">বিজ্ঞপ্তি আনা যায়নি। ইন্টারনেট সংযোগ দেখুন।</string>

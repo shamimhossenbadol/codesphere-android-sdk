@@ -11,6 +11,9 @@
   halo, "Update available" pill, staggered entry, pill button that springs on press. The force-update
   screen got the same badge, glow and button. New `UpdateTexts.badge`; `CodesphereDialog` takes
   `contentPadding`.
+- Promotion dialog redesigned: image edge to edge with a slow settling zoom and a fade into the card,
+  floating close button, "Featured" pill, staggered entry, press-spring pill button; a soft colour band
+  when there is no image. New `PromotionTexts.badge` and `close`.
 
 ### Debug logging
 

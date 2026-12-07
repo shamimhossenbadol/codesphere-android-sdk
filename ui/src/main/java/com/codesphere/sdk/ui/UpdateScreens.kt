@@ -1,18 +1,12 @@
 package com.codesphere.sdk.ui
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,20 +18,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,11 +43,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.time.Duration.Companion.milliseconds
 
 public class UpdateTexts(
     public val softTitle: String? = null,
@@ -107,7 +94,7 @@ public fun SoftUpdateDialog(
             }
             Spacer(Modifier.height(24.dp))
             Staggered(3) {
-                UpdateButton(text = texts.update ?: stringResource(R.string.cs_update_now), onClick = onUpdate, height = 54.dp)
+                PressButton(text = texts.update ?: stringResource(R.string.cs_update_now), onClick = onUpdate, height = 54.dp, icon = R.drawable.cs_ic_update)
             }
             Spacer(Modifier.height(4.dp))
             Staggered(4) {
@@ -178,7 +165,7 @@ public fun ForceUpdateScreen(
                 }
                 Spacer(Modifier.height(36.dp))
                 Staggered(3) {
-                    UpdateButton(text = texts.update ?: stringResource(R.string.cs_update_now), onClick = onUpdate, height = 56.dp)
+                    PressButton(text = texts.update ?: stringResource(R.string.cs_update_now), onClick = onUpdate, height = 56.dp, icon = R.drawable.cs_ic_update)
                 }
             }
         }
@@ -211,67 +198,6 @@ private fun UpdateHero() {
                 glow(scheme.tertiary.copy(alpha = 0.2f), 0.82f - 0.05f * sin(t), 0.4f + 0.08f * cos(t), r * 0.6f)
             },
     ) { BreathingUpdateBadge(size = 72.dp) }
-}
-
-@Composable
-private fun Pill(text: String) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-        contentColor = MaterialTheme.colorScheme.primary,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-        )
-    }
-}
-
-@Composable
-private fun UpdateButton(text: String, onClick: () -> Unit, height: Dp) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-        label = "press",
-    )
-    Button(
-        onClick = onClick,
-        shape = CircleShape,
-        interactionSource = interaction,
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp),
-        contentPadding = PaddingValues(horizontal = 24.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-    ) {
-        Icon(painterResource(R.drawable.cs_ic_update), contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun Staggered(index: Int, content: @Composable () -> Unit) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay((80L + index * CodesphereMotion.STAGGER_MILLIS.toLong()).milliseconds)
-        progress.animateTo(1f, CodesphereMotion.enterSpring())
-    }
-    val offsetPx = with(LocalDensity.current) { 18.dp.toPx() }
-    Box(
-        Modifier.graphicsLayer {
-            alpha = progress.value.coerceIn(0f, 1f)
-            translationY = (1f - progress.value) * offsetPx
-        },
-    ) { content() }
 }
 
 @Composable
