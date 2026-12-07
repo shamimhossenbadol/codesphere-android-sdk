@@ -118,6 +118,7 @@ private fun Home(onDemo: (UpdatePolicy) -> Unit) {
 
                 AccountDemo()
                 NotificationsDemo()
+                PromotionsDemo()
             }
 
             Text("Preview the update UI", style = MaterialTheme.typography.titleMedium)

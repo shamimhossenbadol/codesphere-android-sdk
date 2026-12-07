@@ -2,6 +2,17 @@
 
 ## Unreleased (0.1.0)
 
+### Milestone 5: promotions and more apps
+
+- `Codesphere.promotions`: `current` (only from a fresh launch answer, never the offline cache),
+  `markShown` (once per launch), `dismiss` ("Not now": never offered to this phone again, also
+  remembered locally), `close`, `open(context, promotion)`; reports ride on the next launch.
+- `Codesphere.moreApps`: `apps` from the cached, versioned list; `open(context, app)` opens the app when
+  installed and visible, else its store page.
+- Click links (`/p/{id}/c`, `/d/{id}/c`) are followed by the SDK, which counts the click and opens the
+  target directly (the Play Store app for store links); offline it falls back to the store page or browser.
+- Sample: promotion dialog and More apps list.
+
 ### Milestone 4: push and notifications
 
 - `Codesphere.push`: FCM token sent with every launch and, between launches, a new token or a permission

@@ -4,11 +4,11 @@ One library every Codesphere app adds in a few lines. It talks to the Codesphere
 rewrites headers, retries, launch handling, update prompts, accounts, push or analytics again.
 
 - **`core`**: no UI. The API client, launch payload, update policy, analytics, accounts, push and
-  the in-app notification list (next: promotions, more apps).
+  the in-app notification list, promotions and more apps.
 - **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
   with soft spring motion. Each piece can be replaced by your own design.
 
-Status: **0.1.0 in progress, milestones 1–4 of 7 done** (core client, launch, update policy, update UI, analytics, accounts, push and notifications).
+Status: **0.1.0 in progress, milestones 1–5 of 7 done** (core client, launch, update policy, update UI, analytics, accounts, push and notifications, promotions and more apps).
 The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
 
 ## Install
@@ -183,6 +183,28 @@ Codesphere.notifications.markAllRead()
 
 Reads are kept on the phone and sent with the next launch (no extra request); `unread` and the items
 of later pages count them at once. They are sent even when analytics is off.
+
+## Promotions and More apps
+
+```kotlin
+val promotion by Codesphere.promotions.current.collectAsStateWithLifecycle()
+promotion?.let { p ->
+    LaunchedEffect(p.id) { Codesphere.promotions.markShown(p) }        // counted once per launch
+    MyDialog(
+        onButton = { scope.launch { Codesphere.promotions.open(context, p) } }, // counts the click
+        onNotNow = { Codesphere.promotions.dismiss(p) },                 // never offered again here
+        onCancel = { Codesphere.promotions.close(p) },                   // may come back later
+    )
+}
+
+val apps by Codesphere.moreApps.apps.collectAsStateWithLifecycle()    // cached, works offline
+scope.launch { Codesphere.moreApps.open(context, app) }
+```
+
+- A promotion comes only from a fresh launch answer, never from the offline cache.
+- Click links are followed by the SDK (the console counts the click) and the target opens directly:
+  the Play Store app for store links, the browser for others.
+- The More apps list is downloaded only when its version changes.
 
 ## Update UI (`ui`)
 

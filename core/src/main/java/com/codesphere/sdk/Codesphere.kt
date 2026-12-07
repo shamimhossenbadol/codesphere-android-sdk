@@ -38,6 +38,9 @@ import com.codesphere.sdk.internal.PushOpenActivity
 import com.codesphere.sdk.internal.PushOpens
 import com.codesphere.sdk.push.CodesphereNotifications
 import com.codesphere.sdk.push.CodespherePush
+import com.codesphere.sdk.promo.CodesphereMoreApps
+import com.codesphere.sdk.promo.CodespherePromotions
+import com.codesphere.sdk.internal.StoreLinks
 import com.codesphere.sdk.launch.UpdatePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +104,12 @@ public object Codesphere {
 
     /** The in-app notification list, unread count and read state. */
     public val notifications: CodesphereNotifications get() = require().notifications
+
+    /** The launch promotion: show it, then report shown / dismissed / opened. */
+    public val promotions: CodespherePromotions get() = require().promotions
+
+    /** Other Codesphere apps, cached with their version. */
+    public val moreApps: CodesphereMoreApps get() = require().moreApps
 
     /** A tap on a notification the SDK showed itself; true when a deep link was opened. */
     internal fun handleOwnPushTap(activity: Activity, intent: Intent?): Boolean =
@@ -259,6 +268,12 @@ public object Codesphere {
                 onReceived = { notifications.onPushReceived() }, scope = scope,
             )
         }
+
+        private val storeLinks = StoreLinks(client, config.logger)
+
+        val promotions: CodespherePromotions by lazy { CodespherePromotions(queue, prefs, storeLinks, launch.state, scope) }
+
+        val moreApps: CodesphereMoreApps by lazy { CodesphereMoreApps(storeLinks, launch.state, scope) }
 
         private val app = context as? Application
 
