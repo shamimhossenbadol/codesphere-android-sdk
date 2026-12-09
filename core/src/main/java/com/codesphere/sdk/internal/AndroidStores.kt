@@ -5,17 +5,12 @@ import androidx.core.util.AtomicFile
 import java.io.File
 import java.util.Properties
 
-/**
- * Everything the SDK keeps lives in `noBackupFilesDir/codesphere`: excluded from Auto Backup, so a
- * restored phone or a reinstall never reuses this install's id, token or queue.
- */
 internal class SdkFiles(context: Context) {
     val dir: File = File(context.applicationContext.noBackupFilesDir, "codesphere").apply { mkdirs() }
 
     fun file(name: String): AtomicFile = AtomicFile(File(dir, name))
 }
 
-/** Small key-value file, written atomically. */
 internal class FileKeyValueStore(private val file: AtomicFile) : KeyValueStore {
     private val lock = Any()
     private var cache: Properties? = null
@@ -42,7 +37,6 @@ internal class FileKeyValueStore(private val file: AtomicFile) : KeyValueStore {
         try {
             file.openRead().use { props.load(it) }
         } catch (_: java.io.IOException) {
-            // First run: no file yet.
         }
         cache = props
     }

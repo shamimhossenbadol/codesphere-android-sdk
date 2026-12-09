@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased (0.1.0)
+## 0.1.0 (2026-12-09)
+
+First release.
+
+### Cleanup
+
+- Comments and KDoc removed from the source; usage lives in the README. Positional destructuring uses the `[a, b]` form.
 
 ### Fixes and polish
 

@@ -13,14 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/**
- * The launch promotion (docs/API.md → bootstrap): at most one per launch, chosen by the console. Show
- * it as a dialog while [current] is not null, then call [markShown], and [dismiss] on "Not now" or
- * [open] on the button. Reports ride on the next launch call.
- *
- * Only a promotion from a fresh launch answer is offered (never one from the offline cache), and once
- * the person acted on it, it stays hidden until a later launch offers it again.
- */
 public class CodespherePromotions internal constructor(
     private val queue: AnalyticsQueue,
     private val prefs: KeyValueStore,
@@ -36,7 +28,6 @@ public class CodespherePromotions internal constructor(
 
     private val _current = MutableStateFlow<Promotion?>(null)
 
-    /** The promotion to show now, or null. */
     public val current: StateFlow<Promotion?> = _current.asStateFlow()
 
     init {
@@ -56,7 +47,6 @@ public class CodespherePromotions internal constructor(
         }
     }
 
-    /** The promotion is on screen: counted once per launch (call it when your dialog appears). */
     public fun markShown(promotion: Promotion) {
         synchronized(lock) {
             if (promotion.id != offered?.id || shownThisLaunch) return
@@ -65,7 +55,6 @@ public class CodespherePromotions internal constructor(
         queue.addPromotionShown(promotion.id)
     }
 
-    /** "Not now": hides it; the console never offers it to this phone again. */
     public fun dismiss(promotion: Promotion) {
         markShown(promotion)
         queue.addPromotionDismissed(promotion.id)
@@ -76,17 +65,12 @@ public class CodespherePromotions internal constructor(
         hide(promotion)
     }
 
-    /**
-     * The button: counts the click, then opens the target (the Play Store app for store links).
-     * Hides the promotion. Returns true when something was opened.
-     */
     public suspend fun open(context: Context, promotion: Promotion): Boolean {
         markShown(promotion)
         hide(promotion)
         return links.open(context, promotion.ctaUrl)
     }
 
-    /** Closes it without "Not now" (e.g. the dialog was cancelled): it may come back on a later launch. */
     public fun close(promotion: Promotion) {
         markShown(promotion)
         hide(promotion)

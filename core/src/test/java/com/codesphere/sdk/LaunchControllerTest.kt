@@ -206,7 +206,6 @@ class LaunchControllerTest {
     }
 }
 
-/** Work in `backgroundScope` is invisible to advanceUntilIdle; move virtual time on explicitly. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun TestScope.idle() {
     advanceTimeBy(3_600_000)

@@ -97,13 +97,12 @@ class PromotionTest {
         assertEquals(4L, p.id)
 
         h.promotions.markShown(p)
-        h.promotions.markShown(p) // recomposition: still one view
+        h.promotions.markShown(p)
         h.promotions.dismiss(p)
         assertNull(h.promotions.current.value)
         assertEquals(listOf(4L), h.sent("promotions_shown"))
         assertEquals(listOf(4L), h.sent("promotions_dismissed"))
 
-        // Even if a later answer offered it again, this phone said "not now".
         h.fresh(payload(promo(4), version = "v2"))
         runCurrent()
         assertNull(h.promotions.current.value)
@@ -140,7 +139,7 @@ class PromotionTest {
         runCurrent()
         assertEquals(listOf("Islamic PDF"), h.moreApps.apps.value.map { it.name })
 
-        h.fresh(payload(null, apps = "null")) // same version: items null on the wire
+        h.fresh(payload(null, apps = "null"))
         runCurrent()
         assertEquals(1, h.moreApps.apps.value.size)
     }
@@ -155,7 +154,7 @@ class PromotionTest {
         val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent)
 
         val target = links.resolve(server.url("/api/v1/d/2/c?from=1").toString())
-        assertEquals("/api/v1/d/2/c", server.takeRequest().url.encodedPath) // counted by the console
+        assertEquals("/api/v1/d/2/c", server.takeRequest().url.encodedPath)
         val url = (target as StoreLinks.Resolved.Target).url
         assertEquals("com.codesphere.islamicpdf", StoreLinks.storePackage(url))
         assertEquals(StoreLinks.Resolved.Gone, links.resolve(server.url("/api/v1/p/9/c").toString()))

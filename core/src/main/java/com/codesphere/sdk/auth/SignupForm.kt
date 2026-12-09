@@ -6,7 +6,6 @@ import com.codesphere.sdk.launch.SignupField
 import java.util.Calendar
 import java.util.TimeZone
 
-/** Why a sign-up field value is not accepted. Show your own text for each. */
 public enum class FieldProblem {
     REQUIRED,
     TOO_SHORT,
@@ -20,20 +19,11 @@ public enum class FieldProblem {
     NOT_TRUE_OR_FALSE,
 }
 
-/**
- * Checks sign-up field values with the console's own rules, so a form can show errors as the person
- * types. Values: `String` for text, date (`YYYY-MM-DD`), phone and choice; `Number` or numeric
- * `String` for number; `Boolean` for boolean. Blank or `null` counts as empty.
- */
 public object SignupForm {
     private const val TEXT_MAX = 500
     private val PHONE = Regex("^\\+?[0-9][0-9 ()-]{5,19}$")
     private val DATE = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
 
-    /**
-     * Problems by field key; empty means the form can be sent.
-     * @param partial only the given keys are checked (profile edits); otherwise every required field must be filled.
-     */
     public fun validate(
         fields: List<SignupField>,
         values: Map<String, Any?>,
@@ -50,7 +40,6 @@ public object SignupForm {
         }
     }
 
-    /** The problem with one value, or `null` when it is fine. Empty values are not checked here. */
     public fun check(field: SignupField, value: Any?): FieldProblem? = when (field.type) {
         FieldType.TEXT -> {
             val text = (value as? String)?.trim()
@@ -86,22 +75,18 @@ public object SignupForm {
 
     private fun isRealDate(text: String): Boolean {
         val m = DATE.matchEntire(text) ?: return false
-        val (y, mo, d) = m.destructured
+        val [y, mo, d] = m.destructured
         return runCatching {
             Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
                 isLenient = false
                 clear()
                 set(y.toInt(), mo.toInt() - 1, d.toInt())
-                timeInMillis // throws when the date does not exist
+                timeInMillis
             }
         }.isSuccess
     }
 }
 
-/**
- * Field errors the server returned for profile fields (`profile.<key>`), keyed by the plain field key.
- * Use with [com.codesphere.sdk.api.ErrorCode.VALIDATION_FAILED] and `PROFILE_INCOMPLETE`.
- */
 public val ApiError.profileErrors: Map<String, String>
     get() = details.entries
         .filter { it.key.startsWith("profile.") }

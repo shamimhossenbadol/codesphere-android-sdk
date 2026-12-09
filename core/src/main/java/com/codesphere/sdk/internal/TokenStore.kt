@@ -12,16 +12,11 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Encrypts small secrets on the phone. */
 internal interface SecretCipher {
     fun encrypt(plain: ByteArray): ByteArray
     fun decrypt(data: ByteArray): ByteArray
 }
 
-/**
- * AES-256-GCM with a key that never leaves the Android Keystore (hardware-backed where the phone has
- * it). Output is `iv (12 bytes) + ciphertext`.
- */
 internal class KeystoreCipher(private val alias: String = "codesphere_token_v1") : SecretCipher {
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
@@ -55,11 +50,6 @@ internal class KeystoreCipher(private val alias: String = "codesphere_token_v1")
     }
 }
 
-/**
- * The account token (`cs1_…`). Encrypted with [cipher] in the SDK's no-backup storage. If the phone's
- * Keystore is broken (a few old devices), it falls back to app-private storage rather than signing the
- * person out on every start. A token that can no longer be decrypted (key lost) is dropped.
- */
 internal class TokenStore(
     private val prefs: KeyValueStore,
     private val cipher: SecretCipher?,

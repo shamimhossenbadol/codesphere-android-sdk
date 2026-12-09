@@ -15,7 +15,7 @@ class SampleApp : Application() {
                     apiKey = BuildConfig.CODESPHERE_KEY,
                     baseUrl = BuildConfig.CODESPHERE_BASE_URL,
                     logger = CodesphereLogger.Logcat,
-                    debug = BuildConfig.DEBUG, // every request and answer in Logcat (tag:Codesphere)
+                    debug = BuildConfig.DEBUG,
                 ),
             )
         }

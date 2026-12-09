@@ -6,7 +6,6 @@ plugins {
     alias(libs.plugins.google.services) apply false
 }
 
-// JitPack passes the tag as VERSION; local builds use VERSION_NAME from gradle.properties.
 val sdkVersion: String = System.getenv("VERSION")?.takeIf { it.isNotBlank() }
     ?: providers.gradleProperty("VERSION_NAME").get()
 

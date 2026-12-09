@@ -28,23 +28,16 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/** Persists small values in app-private, never-backed-up storage. */
 internal interface KeyValueStore {
     fun getString(key: String): String?
     fun putString(key: String, value: String?)
 }
 
-/** Holds the last good launch payload (raw `data` JSON). */
 internal interface PayloadStore {
     fun read(): String?
     fun write(json: String)
 }
 
-/**
- * Runs `/bootstrap`: shows the cached payload at once, calls on the first foreground and again after
- * 30+ minutes in the background, retries network/5xx with backoff while in the foreground, waits
- * `Retry-After` on 429 and stops for good on `app_archived`.
- */
 internal class LaunchController(
     private val scope: CoroutineScope,
     private val call: suspend (JsonObject) -> ApiResult<JsonObject>,
@@ -72,7 +65,6 @@ internal class LaunchController(
     private var backgroundedAt: Long? = null
     private var succeededThisProcess = false
 
-    /** Loads the cached payload; call once at init. Does not call the server (the first foreground does). */
     fun start() {
         scope.launch {
             mutex.withLock {
@@ -89,7 +81,6 @@ internal class LaunchController(
         }
     }
 
-    /** True when this return to the foreground starts a launch call. */
     @Synchronized
     fun onForeground(): Boolean {
         inForeground = true
@@ -104,11 +95,9 @@ internal class LaunchController(
     fun onBackground() {
         inForeground = false
         backgroundedAt = now()
-        // Stop retrying in the background; the next foreground starts again.
         if (!succeededThisProcess) job?.cancel()
     }
 
-    /** Calls `/bootstrap` now (e.g. after sign-in or a pull to refresh). */
     @Synchronized
     fun refresh(): Job = run()
 
@@ -132,7 +121,6 @@ internal class LaunchController(
             }
             when (val result = call(body)) {
                 is ApiResult.Ok -> {
-                    // Any 2xx means the server took the batch (or already had it): never send it again.
                     queue?.delivered()
                     onSuccess(result.data)
                     return
@@ -184,13 +172,8 @@ internal class LaunchController(
         }
     }
 
-    /**
-     * A launch payload that came from another call (sign-up, login): use it like a fresh `/bootstrap`
-     * answer. The token is never cached with it.
-     */
     suspend fun accept(data: JsonObject) = onSuccess(JsonObject(data - "token"))
 
-    /** Changes the cached payload (e.g. the user after a profile edit or sign-out) and republishes it. */
     suspend fun editCached(edit: (JsonObject) -> JsonObject) {
         mutex.withLock {
             val raw = cachedRaw ?: return
@@ -225,7 +208,6 @@ internal class LaunchController(
         return JsonObject(this + ("more_apps_version" to JsonPrimitive(version)))
     }
 
-    /** Only claim a version when the cache really holds its list. */
     private fun cachedMoreAppsVersion(): String? {
         val moreApps = cachedRaw?.get("more_apps") as? JsonObject ?: return null
         val items = moreApps["items"]
@@ -253,10 +235,8 @@ internal class LaunchController(
         const val ARCHIVED_RECHECK_MILLIS: Long = 24 * 60 * 60 * 1_000L
         const val KEY_ARCHIVED_UNTIL: String = "archived_until"
 
-        /** 413 splits per launch call: 100 events reach one item in 7 halvings. */
         const val MAX_SPLITS: Int = 12
 
-        /** `more_apps.items: null` means "same as your version": keep the cached list. */
         fun mergeMoreApps(fresh: JsonObject, cached: JsonObject?): JsonObject {
             val freshMore = fresh["more_apps"] as? JsonObject ?: return fresh
             val items = freshMore["items"]

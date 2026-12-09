@@ -4,7 +4,6 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-/** UTC ISO-8601 (`2026-11-22T04:12:00.412Z`) without java.time, so minSdk 24 needs no desugaring. */
 internal object Iso8601 {
     private val pattern = Regex(
         "^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,9}))?(Z|[+-]\\d{2}:?\\d{2})$",

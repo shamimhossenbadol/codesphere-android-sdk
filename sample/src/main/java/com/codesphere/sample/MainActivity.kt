@@ -58,7 +58,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Root() {
-    // Demo override so the dialogs can be previewed without changing the console.
     var demo by remember { mutableStateOf<UpdatePolicy?>(null) }
     if (demo != null) {
         UpdateGate(policy = demo!!, snoozeHours = 0, onUpdate = { demo = null }) {

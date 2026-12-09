@@ -15,11 +15,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-/**
- * Opens the console's click links (`/p/{id}/c`, `/d/{id}/c`): the SDK makes the request itself, which
- * counts the click, reads the redirect and opens the target directly (the Play Store app for store
- * links) instead of passing through the browser.
- */
 internal class StoreLinks(
     client: OkHttpClient,
     private val logger: CodesphereLogger,
@@ -31,7 +26,6 @@ internal class StoreLinks(
         .callTimeout(RESOLVE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    /** The redirect target of [clickUrl] (the click is counted), or null when the request failed. */
     suspend fun resolve(clickUrl: String): Resolved = withContext(Dispatchers.IO) {
         val url = clickUrl.trim().toHttpUrlOrNull() ?: return@withContext Resolved.Failed
         runCatching {
@@ -47,10 +41,6 @@ internal class StoreLinks(
             .getOrDefault(Resolved.Failed)
     }
 
-    /**
-     * Counts the click and opens its target. Offline, opens [clickUrl] in the browser (which counts it
-     * when it loads) or, when [fallbackPackage] is known, its store page.
-     */
     suspend fun open(context: Context, clickUrl: String?, fallbackPackage: String? = null): Boolean {
         val resolved = clickUrl?.let { resolve(it) } ?: Resolved.Failed
         return withContext(Dispatchers.Main.immediate) {
@@ -63,17 +53,11 @@ internal class StoreLinks(
         }
     }
 
-    /** Opens the app when it is installed and visible to this one (package visibility rules apply). */
     fun launchIfInstalled(context: Context, packageName: String): Boolean {
         val launch = runCatching { context.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull() ?: return false
         return start(context, launch)
     }
 
-
-    /**
-     * Store links go to the Play Store. Anything else goes through [appLinks] like a notification's
-     * deep link (the app's handler, then this app's VIEW filter, then web links outside).
-     */
     internal fun openTarget(context: Context, url: String): Boolean {
         storePackage(url)?.let { return openStore(context, it) }
         val activity = context.findActivity()
@@ -119,14 +103,11 @@ internal class StoreLinks(
     sealed interface Resolved {
         data class Target(val url: String) : Resolved
 
-        /** The server answered without a redirect (link no longer valid). */
         data object Gone : Resolved
 
-        /** Network error: the click was not counted. */
         data object Failed : Resolved
     }
 
-    /** EXTERNAL may leave the app (http, https, market); IN_APP has another scheme; ROUTE is a bare `/path`. */
     enum class Kind { EXTERNAL, IN_APP, ROUTE }
 
     companion object {
@@ -136,7 +117,6 @@ internal class StoreLinks(
         private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")
         private val EXTERNAL_SCHEMES = setOf("http", "https", "market")
 
-        /** A Location starting with one `/` is an app route set in the console, kept as it is. */
         fun target(request: HttpUrl, location: String): String {
             val trimmed = location.trim()
             if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed
@@ -148,7 +128,6 @@ internal class StoreLinks(
             return if (scheme in EXTERNAL_SCHEMES) Kind.EXTERNAL else Kind.IN_APP
         }
 
-        /** The package of a Play Store link (`play.google.com/store/apps/details?id=…`, `market://details?id=…`). */
         fun storePackage(url: String): String? {
             val http = url.toHttpUrlOrNull()
             val id = when {

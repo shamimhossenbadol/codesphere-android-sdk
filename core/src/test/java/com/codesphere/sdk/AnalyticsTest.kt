@@ -60,8 +60,6 @@ class AnalyticsTest {
 
     private fun event(n: Int, at: Long = now) = QueuedEvent("e_$n", Iso8601.format(at))
 
-    // --- track() rules -------------------------------------------------------------------------
-
     @Test
     fun `valid event keeps typed props and skips nulls`() {
         val r = EventFactory.create("book_open", mapOf("book_id" to 12, "title" to "Riyad", "offline" to true, "rating" to 4.5, "gone" to null), now)
@@ -87,14 +85,12 @@ class AnalyticsTest {
         assertTrue(bad("ok", (1..11).associate { "key_$it" to "y".repeat(190) }))
     }
 
-    // --- queue -----------------------------------------------------------------------------------
-
     @Test
     fun `batch keeps its id and items across retries until delivered`() = runTest {
         val q = queue()
         q.addEvent(event(1))
         val first = q.prepare()
-        q.addEvent(event(2)) // arrives while the batch is in flight
+        q.addEvent(event(2))
         val retry = q.prepare()
         assertEquals(first, retry)
         assertEquals(1, retry["events"]!!.jsonArray.size)
@@ -192,8 +188,6 @@ class AnalyticsTest {
         assertEquals(0, queue(MemoryStore("{not json")).size)
     }
 
-    // --- sessions --------------------------------------------------------------------------------
-
     private class Clock(var t: Long)
 
     private fun TestScope.tracker(q: AnalyticsQueue, prefs: KeyValueStore, clock: Clock, enabled: () -> Boolean = { true }) =
@@ -210,7 +204,7 @@ class AnalyticsTest {
         t.onForeground()
         clock.t += 412_000
         t.onBackground()
-        assertTrue(sessions(q).isEmpty()) // may still resume
+        assertTrue(sessions(q).isEmpty())
 
         clock.t += 60_000
         t.onForeground()
@@ -250,7 +244,7 @@ class AnalyticsTest {
         advanceTimeBy(SessionTracker.HEARTBEAT_MILLIS * 3 + 1)
         runCurrent()
 
-        tracker(q, prefs, clock).recover() // new process, no onBackground ever came
+        tracker(q, prefs, clock).recover()
         assertEquals(95, sessions(q).single().durationSeconds)
     }
 
@@ -276,8 +270,6 @@ class AnalyticsTest {
         assertTrue(sessions(q).isEmpty())
         off.onBackground()
     }
-
-    // --- with the launch call ------------------------------------------------------------------
 
     private val payload = buildJsonObject { }
 
@@ -344,8 +336,6 @@ class AnalyticsTest {
         assertEquals(5, bodies[1]["events"]!!.jsonArray.size)
         assertEquals(5, q.size)
     }
-
-    // --- device body -------------------------------------------------------------------------------
 
     @Test
     fun `device fields are trimmed to the console's limits and blanks left out`() {

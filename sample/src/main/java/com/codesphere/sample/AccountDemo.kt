@@ -31,7 +31,6 @@ import com.codesphere.sdk.auth.profileErrors
 import com.codesphere.sdk.ui.SignupFields
 import kotlinx.coroutines.launch
 
-/** Minimal account flow: the SDK holds the logic, the app owns the screens. */
 @Composable
 internal fun AccountDemo() {
     val scope = rememberCoroutineScope()

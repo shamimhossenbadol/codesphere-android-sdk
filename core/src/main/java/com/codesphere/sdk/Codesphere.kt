@@ -53,20 +53,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-/**
- * The Codesphere SDK. Call [init] once in `Application.onCreate`; everything else is automatic.
- *
- * ```kotlin
- * class App : Application() {
- *     override fun onCreate() {
- *         super.onCreate()
- *         Codesphere.init(this, CodesphereConfig(apiKey = BuildConfig.CODESPHERE_KEY))
- *     }
- * }
- * ```
- */
 public object Codesphere {
-    /** Version of this SDK, also sent as `X-Sdk-Version`. */
     public const val VERSION: String = BuildConfig.SDK_VERSION
 
     @Volatile
@@ -74,11 +61,6 @@ public object Codesphere {
 
     public val isInitialized: Boolean get() = instance != null
 
-    /**
-     * Starts the SDK: loads the cached launch payload and calls `/bootstrap` when the app comes to the
-     * foreground (not when a background service wakes the process, so opens are counted honestly).
-     * Safe to call more than once; later calls are ignored.
-     */
     @JvmStatic
     public fun init(context: Context, config: CodesphereConfig) {
         if (instance != null) return
@@ -88,60 +70,35 @@ public object Codesphere {
         }
     }
 
-    /** Launch state: cached payload at once, then the fresh one. */
     public val launch: StateFlow<LaunchState> get() = require().launch.state
 
-    /** Update policy for this build, from the launch payload. */
     public val update: StateFlow<UpdatePolicy> get() = require().launch.update
 
-    /** Authenticated client for any endpoint, module APIs included. */
     public val api: CodesphereApi get() = require().api
 
-    /** Accounts: sign-up, login, profile, passwords, sign-out, account deletion. */
     public val auth: CodesphereAuth get() = require().auth
 
-    /** Push: token sync, topics, permission, taps. Automatic once Firebase is set up in the app. */
     public val push: CodespherePush get() = require().push
 
-    /** The in-app notification list, unread count and read state. */
     public val notifications: CodesphereNotifications get() = require().notifications
 
-    /** The launch promotion: show it, then report shown / dismissed / opened. */
     public val promotions: CodespherePromotions get() = require().promotions
 
-    /** Other Codesphere apps, cached with their version. */
     public val moreApps: CodesphereMoreApps get() = require().moreApps
 
-    /** A tap on a notification the SDK showed itself; true when a deep link was opened. */
     internal fun handleOwnPushTap(activity: Activity, intent: Intent?): Boolean =
         instance?.pushOpens?.handleOwnTap(activity, intent) ?: false
 
-    /** This install's id (`X-Install-Id`). */
     public val installId: String get() = require().device.installId
 
-    /** Calls `/bootstrap` now, e.g. after sign-in or on pull-to-refresh. */
     public fun refresh() {
         require().launch.refresh()
     }
 
-    /**
-     * Records a custom event; it is queued on disk and sent with the next launch call.
-     *
-     * - [name]: snake_case, a–z first, up to 60 characters (`book_open`);
-     * - [props]: up to 20 snake_case keys; values are strings (≤ 200 chars), numbers, booleans or enums
-     *   (sent as their lowercase name); `null` values are left out; ≤ 2000 characters as JSON.
-     *
-     * Returns false (and logs why) when the event breaks a rule or analytics is off. Safe on any thread.
-     */
     @JvmStatic
     @JvmOverloads
     public fun track(name: String, props: Map<String, Any?> = emptyMap()): Boolean = require().track(name, props)
 
-    /**
-     * Analytics on or off for this install (default on), saved on the phone. Turning it off drops the
-     * queued events and stops recording events and sessions; launch calls still happen, and so do the
-     * reports the app needs to work (notification reads and taps, promotion views).
-     */
     public var analyticsEnabled: Boolean
         get() = require().analyticsEnabled
         set(value) {
@@ -152,13 +109,11 @@ public object Codesphere {
         ?: error("Codesphere is not initialized. Call Codesphere.init(context, config) in Application.onCreate().")
 
     private class Instance(context: Context, private val config: CodesphereConfig) {
-        /** Debug without a custom logger logs to Logcat. */
         private val logger: CodesphereLogger =
             if (config.debug && config.logger === CodesphereLogger.Silent) CodesphereLogger.Logcat else config.logger
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-        /** Lifecycle work runs here, one step at a time and in order, off the main thread. */
         private val serial = Dispatchers.IO.limitedParallelism(1)
         private val files = SdkFiles(context)
         private val prefs = FileKeyValueStore(files.file("state.properties"))
@@ -237,7 +192,6 @@ public object Codesphere {
             currentVersion = device.versionCode,
             logger = logger,
             onSessionInvalid = { tokens.set(null) },
-            // Analytics off: the queue holds only engagement (events were dropped when it was turned off).
             queue = object : LaunchQueue {
                 override fun prepare() = queue.prepare()
                 override fun delivered() = queue.delivered()
@@ -245,7 +199,6 @@ public object Codesphere {
             },
         )
 
-        /** Device facts and push state for launch, sign-up and login bodies. */
         private fun deviceBody(): JsonObject = JsonObject(device.launchBody() + pushController.launchFields())
 
         val auth: CodesphereAuth by lazy { CodesphereAuth(engine, tokens, launch, ::deviceBody, scope) }
@@ -292,9 +245,8 @@ public object Codesphere {
                 )
             }
             launch.start()
-            // Load the queue and report a session the last process left open, before the first launch.
             scope.launch(serial) {
-                tokens.ensureLoaded() // Keystore work off the main thread, before the first call
+                tokens.ensureLoaded()
                 sessions.recover()
                 if (pushController.available) {
                     runCatching { poster.ensureChannel() }
@@ -302,8 +254,6 @@ public object Codesphere {
                 }
             }
             if (pushController.available) scope.launch { pushController.refreshToken() }
-            // Every fresh launch payload (bootstrap, sign-up, login) confirms the push state it carried
-            // and brings the topic list.
             scope.launch {
                 var last: LaunchPayload? = null
                 launch.state.collect { state ->
@@ -315,10 +265,7 @@ public object Codesphere {
             }
             app?.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
                 override fun onActivityResumed(activity: Activity) {
-                    // A push tapped while the app was in the background opens the launcher activity
-                    // with the push's data in its intent.
                     if (activity !is PushOpenActivity) pushOpens.handle(activity, activity.intent)
-                    // The permission may have changed in the system dialog or in Settings.
                     scope.launch(serial) { pushController.sync() }
                 }
 
@@ -331,7 +278,6 @@ public object Codesphere {
             })
             val observer = object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
-                    // Session first, so a session that just ended rides on this launch call.
                     scope.launch(serial) {
                         sessions.onForeground()
                         launch.onForeground()

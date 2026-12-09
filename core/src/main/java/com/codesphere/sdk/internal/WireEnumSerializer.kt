@@ -7,7 +7,6 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-/** Enum by wire string; an unknown value becomes [fallback] instead of failing (ADR-027). */
 internal open class WireEnumSerializer<E : Enum<E>>(
     name: String,
     values: List<E>,

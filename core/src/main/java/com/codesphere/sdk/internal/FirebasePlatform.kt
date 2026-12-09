@@ -11,7 +11,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Firebase Cloud Messaging, when the app has Firebase set up. */
 internal class FirebasePlatform(
     context: Context,
     enabledInConfig: Boolean,
@@ -46,13 +45,11 @@ internal class FirebasePlatform(
     override fun notificationsEnabled(): Boolean = NotificationManagerCompat.from(app).areNotificationsEnabled()
 
     private suspend fun topicCall(what: String, call: () -> Task<Void>): Boolean {
-        // Task<Void> completes with a null result: map success to true.
         val done = runCatching { withTimeoutOrNull(TIMEOUT_MILLIS) { call().await(); true } ?: false }
             .getOrElse { error ->
                 logger.log(CodesphereLogger.Level.WARN, "could not $what", error)
                 false
             }
-        // A topic call that timed out is queued inside Firebase and still completes later.
         return done
     }
 

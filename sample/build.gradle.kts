@@ -5,11 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Push in the demo: drop your Firebase google-services.json into sample/ (git-ignored). Without it the
-// SDK runs with push off and says so in the log.
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
 
-// Local console settings for the demo: codesphere.apiKey / codesphere.baseUrl in local.properties.
 val local = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }

@@ -15,7 +15,6 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 
-/** Identity and device facts the console needs on every call. */
 internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
     private val app = context.applicationContext
 
@@ -35,17 +34,13 @@ internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
         versionName = info?.versionName
     }
 
-    /** UUID made on first launch and kept for this install (never backed up). */
     val installId: String by lazy {
         prefs.getString(KEY_INSTALL_ID)?.takeIf { isUuid(it) }
             ?: UUID.randomUUID().toString().also { prefs.putString(KEY_INSTALL_ID, it) }
     }
 
-    /** `ANDROID_ID` when it fits the console's format (8–64 of `A–Z a–z 0–9 -`); only a hash is stored. */
     val deviceId: String? by lazy { readAndroidId()?.takeIf { DEVICE_ID.matches(it) } }
 
-    // ANDROID_ID is app-signing-key scoped and resets on factory reset; the console stores only a salted
-    // hash to spot reinstalls (ADR-016). No advertising use.
     @SuppressLint("HardwareIds")
     private fun readAndroidId(): String? =
         runCatching { Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) }.getOrNull()
@@ -59,10 +54,6 @@ internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
         put("Accept-Language", Locale.getDefault().toLanguageTag())
     }
 
-    /**
-     * Device facts for `/bootstrap`. The console validates these strictly (a value over its limit or
-     * blank fails the whole call), so each is trimmed to its limit and left out when blank.
-     */
     fun launchBody(): JsonObject = buildJsonObject {
         text("app_version_name", versionName, 30)
         text("os_version", Build.VERSION.RELEASE ?: Build.VERSION.SDK_INT.toString(), 30)
@@ -76,7 +67,6 @@ internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
         get() = "codesphere-android/${BuildConfig.SDK_VERSION} (${app.packageName} $versionCode; Android ${Build.VERSION.SDK_INT})"
 
     internal companion object {
-        /** Puts [value] trimmed and cut to [max] characters; skips it when blank. */
         fun JsonObjectBuilder.text(key: String, value: String?, max: Int) {
             val clean = value?.trim()?.take(max)?.trim()
             if (!clean.isNullOrEmpty()) put(key, clean)

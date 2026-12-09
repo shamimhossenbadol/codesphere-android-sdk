@@ -7,12 +7,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/**
- * Foreground sessions (docs/API.md → `sessions`). A session starts when the app comes to the
- * foreground and ends when it leaves; coming back within [RESUME_WINDOW_MILLIS] continues the same
- * session (a quick trip to another app is not a new visit). The open session is saved with a heartbeat,
- * so a session cut short by the system killing the app is still reported on the next start.
- */
 internal class SessionTracker(
     private val prefs: KeyValueStore,
     private val queue: AnalyticsQueue,
@@ -23,11 +17,9 @@ internal class SessionTracker(
 ) {
     private var heartbeat: Job? = null
 
-    /** On process start: report a session the last process left open. */
     @Synchronized
     fun recover() {
         val open = read() ?: return
-        // The previous process is gone: its session ended at its last sign of life.
         finish(open, open.lastActive)
     }
 

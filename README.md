@@ -8,7 +8,7 @@ rewrites headers, retries, launch handling, update prompts, accounts, push or an
 - **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
   with soft spring motion. Each piece can be replaced by your own design.
 
-Status: **0.1.0 in progress, milestones 1–6 of 7 done** (everything except the 0.1.0 release tag).
+Latest release: **0.1.0**. See [CHANGELOG.md](CHANGELOG.md).
 The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
 
 ## Install
@@ -25,12 +25,12 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:core:<version>")
-    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:ui:<version>") // optional
+    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:core:0.1.0")
+    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:ui:0.1.0") // optional
 }
 ```
 
-`<version>` is a release tag, or a commit hash while 0.1.0 is not tagged yet.
+Use the newest tag from [tags](https://github.com/shamimhossenbadol/codesphere-android-sdk/tags). Gradle stays on the version you write: bump it in each app to update (Android Studio flags newer versions; Dependabot or Renovate can open the pull request for you). Every request carries `X-Sdk-Version`, so the console can see which apps run an old SDK.
 
 Requirements: minSdk 24, Java 17, Kotlin 2.x. No core library desugaring needed.
 
@@ -333,5 +333,8 @@ Lint warnings fail the build. The public API uses Kotlin explicit API mode.
 
 ## Release
 
-Tag a version (`0.1.0`); JitPack builds `core` and `ui` from the tag using `jitpack.yml`.
-See [CHANGELOG.md](CHANGELOG.md).
+1. Set `VERSION_NAME` in `gradle.properties` and move the `Unreleased` notes in `CHANGELOG.md` under the new version.
+2. Commit, then tag and push: `git tag 0.1.1 && git push origin main 0.1.1`.
+3. Open https://jitpack.io/#shamimhossenbadol/codesphere-android-sdk and press **Get it** next to the tag to build it (or let the first app that asks trigger the build).
+
+JitPack builds `core` and `ui` from the tag with `jitpack.yml`; the tag becomes the version.

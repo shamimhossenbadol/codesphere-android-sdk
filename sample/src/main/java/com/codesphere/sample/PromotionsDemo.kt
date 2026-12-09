@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.dp
 import com.codesphere.sdk.ui.MoreAppsList
 import com.codesphere.sdk.ui.MoreAppsRow
 
-/** The ready-made More apps pieces (the promotion dialog sits at the root, see MainActivity). */
 @Composable
 internal fun PromotionsDemo() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

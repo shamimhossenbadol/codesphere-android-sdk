@@ -11,22 +11,6 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Request/response log for debug builds (`CodesphereConfig(debug = true)`), one block per request
- * and one per answer, matched by `#id`:
- *
- * ```
- * ┌─▶ #3 POST https://…/api/v1/auth/login (attempt 1)
- * │ X-App-Key: ••••3f9a
- * │ { "email": "rahim@example.com", "password": "•••" }
- * └─ 58 B
- * ┌─◀ #3 200 OK POST /api/v1/auth/login · 412 ms · request_id 7c1e…
- * │ { "data": { "token": "cs1_••••Qx2w", … } }
- * └─ 2.1 KB
- * ```
- *
- * Secrets never appear: API key, bearer token, passwords, reset codes and tokens are masked.
- */
 internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolean) {
     private val ids = AtomicInteger()
 
@@ -88,7 +72,7 @@ internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolea
     private fun StringBuilder.appendBody(text: String) {
         if (text.isEmpty()) return
         val shown = runCatching { PRETTY.encodeToString(JsonElement.serializer(), redact(CodesphereJson.parseToJsonElement(text))) }
-            .getOrElse { text } // not JSON (a proxy's HTML page): shown as it came
+            .getOrElse { text }
         val cut = if (shown.length > MAX_BODY_CHARS) shown.take(MAX_BODY_CHARS) + "\n… ${shown.length - MAX_BODY_CHARS} more characters" else shown
         cut.lineSequence().forEach { line(it) }
     }
@@ -108,7 +92,6 @@ internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolea
         fun maskToken(token: String): String =
             if (token.length <= 12) "•••" else token.take(4) + "••••" + token.takeLast(4)
 
-        /** Masks passwords, reset codes and tokens anywhere in a body. */
         fun redact(element: JsonElement): JsonElement = when (element) {
             is JsonObject -> JsonObject(
                 element.mapValues { (key, value) ->

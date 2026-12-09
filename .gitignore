@@ -8,5 +8,4 @@ local.properties
 captures/
 .cxx/
 
-# Firebase config for the sample (each developer uses their own project)
 sample/google-services.json

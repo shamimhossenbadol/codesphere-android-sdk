@@ -32,10 +32,6 @@ import javax.net.ssl.SSLHandshakeException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * The one place that speaks HTTP to the console: headers, the envelope, typed errors, retries,
- * `Retry-After`, the 256 KB body cap and clock correction. Pure JVM (no Android types) for tests.
- */
 internal class HttpEngine(
     private val client: OkHttpClient,
     val baseUrl: HttpUrl,
@@ -69,7 +65,6 @@ internal class HttpEngine(
                     error.retryAfterSeconds?.times(1_000)?.takeIf { it <= retry.maxRetryAfterMillis }
                         ?: return result
                 !error.code.isRetryable -> return result
-                // A non-idempotent call is retried only when the server surely did not act on it.
                 !idempotent && !surelyNotProcessed(error) -> return result
                 else -> retry.delayFor(attempt)
             }
@@ -194,7 +189,7 @@ internal class HttpEngine(
         val data = root["data"] ?: JsonNull
         return try {
             ApiResult.Ok(CodesphereJson.decodeFromJsonElement(deserializer, data), meta)
-        } catch (e: IllegalArgumentException) { // SerializationException is an IllegalArgumentException
+        } catch (e: IllegalArgumentException) {
             logger.log(CodesphereLogger.Level.WARN, "response did not match the expected type", e)
             ApiResult.Err(
                 ApiError(
@@ -226,7 +221,6 @@ internal class HttpEngine(
     }
 
     private fun notAnEnvelope(status: Int, requestId: String?): ApiError {
-        // A proxy or gateway page (Cloudflare 52x, an HTML 404): retry 5xx like our own 500.
         val code = if (status >= 500) ErrorCode.SERVER_ERROR else ErrorCode.INVALID_RESPONSE
         return ApiError(code, code.wire, "Not a Codesphere response (HTTP $status)", status, requestId = requestId)
     }

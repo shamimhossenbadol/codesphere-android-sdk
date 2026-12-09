@@ -5,10 +5,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-/**
- * The launch payload from `POST /bootstrap` (also returned by sign-up and login). Unknown fields are
- * ignored and unknown enum values fall back to the safest default, so newer consoles never break it.
- */
 @Serializable
 public data class LaunchPayload(
     val device: LaunchDevice? = null,
@@ -78,7 +74,6 @@ public enum class SessionState(internal val wire: String) {
     internal object Serializer : WireEnumSerializer<SessionState>("SessionState", entries, { it.wire }, NONE)
 }
 
-/** One sign-up field the console defines for this app (it can change at any time). */
 @Serializable
 public data class SignupField(
     val key: String,
@@ -94,7 +89,6 @@ public data class SignupField(
 public enum class FieldType(internal val wire: String) {
     TEXT("text"), NUMBER("number"), DATE("date"), PHONE("phone"), CHOICE("choice"), BOOLEAN("boolean");
 
-    /** An unknown type is shown as plain text. */
     internal object Serializer : WireEnumSerializer<FieldType>("FieldType", entries, { it.wire }, TEXT)
 }
 
@@ -111,7 +105,6 @@ public data class Promotion(
 @Serializable
 public data class MoreApps(
     val version: String? = null,
-    /** `null` on the wire means "unchanged"; the SDK fills it from its cache before you see it. */
     val items: List<MoreApp>? = null,
 )
 

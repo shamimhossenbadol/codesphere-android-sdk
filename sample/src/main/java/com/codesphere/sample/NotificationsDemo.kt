@@ -32,7 +32,6 @@ import com.codesphere.sdk.ui.NotificationList
 import androidx.compose.foundation.layout.height
 import kotlinx.coroutines.launch
 
-/** Push state and the in-app list: the SDK keeps the state, the app draws it. */
 @Composable
 internal fun NotificationsDemo() {
     val scope = rememberCoroutineScope()

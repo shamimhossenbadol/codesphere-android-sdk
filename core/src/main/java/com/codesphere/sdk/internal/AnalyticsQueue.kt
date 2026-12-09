@@ -27,11 +27,6 @@ internal data class QueuedSession(
     @SerialName("duration_seconds") val durationSeconds: Int,
 )
 
-/**
- * Engagement since the last launch (docs/API.md → bootstrap): list reads, push taps and promotion
- * views. It rides under the same `batch_id` as events, so a retried launch never counts it twice.
- * Unlike events it is not analytics: it is sent even when analytics is off.
- */
 @Serializable
 internal data class Engagement(
     val read: List<Long> = emptyList(),
@@ -51,7 +46,6 @@ internal data class Engagement(
         promotionsDismissed = (promotionsDismissed + other.promotionsDismissed).distinct(),
     )
 
-    /** What fits in one launch call (the server's caps), and the rest for the next one. */
     fun split(): Pair<Engagement, Engagement> = Engagement(
         read = read.take(MAX_READ),
         readAll = readAll,
@@ -73,7 +67,6 @@ internal data class Engagement(
     }
 }
 
-/** Items sent under one `batch_id`. The id and its items never change until a 2xx (or a 413 split). */
 @Serializable
 internal data class Batch(
     val id: String,
@@ -90,30 +83,12 @@ internal data class QueueState(
     val batch: Batch? = null,
 )
 
-/** What the launch call needs from the queue. */
 internal interface LaunchQueue {
-    /** `batch_id`, `events`, `sessions` to add to the body, or nothing when the queue is empty. */
     fun prepare(): JsonObject
-
-    /** The batch reached the server (any 2xx): forget it. */
     fun delivered()
-
-    /**
-     * 413: split the batch, or drop it when it is a single item. True when the queue changed and the
-     * call should be sent again; false when there was no batch (the body is too large for another reason).
-     */
     fun tooLarge(): Boolean
 }
 
-/**
- * The analytics queue on disk (docs/API.md → bootstrap). Events and finished sessions wait here and
- * ride on the next `/bootstrap` under a stable `batch_id`, so a retried launch never records twice.
- *
- * - at most [MAX_EVENTS_PER_BATCH] events and [MAX_SESSIONS_PER_BATCH] sessions per launch;
- * - at most [MAX_PENDING_EVENTS] events kept, oldest dropped first;
- * - events older than 7 days are dropped (the server would drop them too);
- * - writes are debounced; [flush] writes now (call it when the app goes to the background).
- */
 internal class AnalyticsQueue(
     private val store: PayloadStore,
     private val scope: CoroutineScope,
@@ -143,15 +118,12 @@ internal class AnalyticsQueue(
         it.copy(pendingSessions = (it.pendingSessions + session).takeLast(MAX_PENDING_SESSIONS))
     }
 
-    /** Notifications read in the in-app list. */
     fun addRead(ids: Collection<Long>) = mutateEngagement { e ->
         e.copy(read = (e.read + ids.filter { it > 0 }).distinct().takeLast(Engagement.MAX_PENDING_IDS))
     }
 
-    /** "Mark all as read": supersedes single reads queued so far. */
     fun addReadAll() = mutateEngagement { e -> e.copy(readAll = true, read = emptyList()) }
 
-    /** A push tapped (the server also marks it read). */
     fun addOpened(id: Long) = mutateEngagement { e ->
         if (id <= 0) e else e.copy(opened = (e.opened + id).distinct().takeLast(Engagement.MAX_PENDING_IDS))
     }
@@ -164,7 +136,6 @@ internal class AnalyticsQueue(
         e.copy(promotionsDismissed = (e.promotionsDismissed + id).distinct().takeLast(Engagement.MAX_PENDING_IDS))
     }
 
-    /** Engagement the server does not know yet: waiting, or in a batch that has not had a 2xx. */
     fun unconfirmedEngagement(): Engagement = synchronized(lock) {
         (state.batch?.engagement ?: Engagement()) + state.pendingEngagement
     }
@@ -179,16 +150,12 @@ internal class AnalyticsQueue(
     override fun tooLarge(): Boolean = synchronized(lock) {
         val batch = state.batch ?: return false
         val total = batch.events.size + batch.sessions.size
-        // Engagement is a few hundred ids at most: it is never the reason for a 413.
         if (total == 0) return false
         if (total == 1) {
             logger.log(CodesphereLogger.Level.WARN, "analytics item too large for one request: dropped", null)
-            // Keep the engagement: it goes with the next batch.
             replace(state.copy(batch = null, pendingEngagement = batch.engagement + state.pendingEngagement))
             return true
         }
-        // Keep the first half in a new batch (new id: the old one never reached the server's records);
-        // the rest goes back to the front of the queue for the next launch.
         val keepEvents = batch.events.size / 2
         val keepSessions = if (batch.events.isEmpty()) batch.sessions.size / 2 else batch.sessions.size
         val kept = Batch(newId(), batch.events.take(keepEvents), batch.sessions.take(keepSessions), batch.engagement)
@@ -202,17 +169,12 @@ internal class AnalyticsQueue(
         true
     }
 
-    /** Count of events waiting, in a batch or not (tests, debugging). */
     val size: Int get() = synchronized(lock) { state.pendingEvents.size + (state.batch?.events?.size ?: 0) }
 
     internal fun snapshot(): QueueState = synchronized(lock) { state }
 
     fun clear() = mutate { QueueState() }
 
-    /**
-     * Analytics turned off: drops events and sessions, keeps engagement. A batch keeps its id: if the
-     * server already has it, a resend is a no-op; if not, it records only what is left.
-     */
     fun clearAnalytics() = mutate { s ->
         QueueState(
             pendingEngagement = s.pendingEngagement,
@@ -220,7 +182,6 @@ internal class AnalyticsQueue(
         )
     }
 
-    /** Writes now if anything changed. */
     fun flush() {
         val toWrite = synchronized(lock) {
             pendingWrite?.cancel()
@@ -242,7 +203,6 @@ internal class AnalyticsQueue(
             return null
         }
         var batch = Batch(newId(), fresh.take(MAX_EVENTS_PER_BATCH), freshSessions.take(MAX_SESSIONS_PER_BATCH), engagement)
-        // Stay well under the 256 KB body cap: halve until it fits.
         while (encodedSize(batch) > MAX_BATCH_BYTES && batch.events.size > 1) {
             batch = batch.copy(events = batch.events.take(batch.events.size / 2))
         }
@@ -287,7 +247,6 @@ internal class AnalyticsQueue(
         synchronized(lock) { replace(change(state)) }
     }
 
-    /** Caller holds [lock]. */
     private fun replace(next: QueueState) {
         if (next == state) return
         state = next

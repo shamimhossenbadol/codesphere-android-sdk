@@ -58,7 +58,6 @@ class AuthTest {
         }
     }
 
-    /** Stand-in for the Keystore: reversible, and visibly not the plain token. */
     private class XorCipher(var broken: Boolean = false) : SecretCipher {
         override fun encrypt(plain: ByteArray): ByteArray {
             if (broken) throw IllegalStateException("keystore broken")
@@ -126,8 +125,8 @@ class AuthTest {
         val sent = bodyOf()
         assertEquals("rahim@example.com", sent["email"]!!.jsonPrimitive.content)
         assertEquals("Dhaka", sent["profile"]!!.jsonObject["district"]!!.jsonPrimitive.content)
-        assertEquals("15", sent["os_version"]!!.jsonPrimitive.content) // device details ride along
-        assertNull(sent["batch_id"]) // the analytics queue does not
+        assertEquals("15", sent["os_version"]!!.jsonPrimitive.content)
+        assertNull(sent["batch_id"])
 
         assertTrue(h.auth.isSignedIn)
         assertEquals("rahim@example.com", h.auth.user.value?.email)
@@ -153,7 +152,6 @@ class AuthTest {
     @Test
     fun `first login to this app asks for its fields, then succeeds with them`() = runTest {
         val h = Harness(this)
-        // The app already knows its fields from a launch payload.
         h.launch.accept(kotlinx.serialization.json.Json.parseToJsonElement(launchData(withToken = false)).jsonObject)
         h.auth.logOut()
         runCurrent()
@@ -236,7 +234,7 @@ class AuthTest {
         ok(launchData())
         h.auth.logIn("a@b.co", "pw")
         runCurrent()
-        assertNull(server.takeRequest().headers["Authorization"]) // the login itself carries no token
+        assertNull(server.takeRequest().headers["Authorization"])
 
         ok("""{"profile":{"name":"Rahim","district":"Khulna"},"missing_fields":[]}""")
         val update = h.auth.updateProfile(mapOf("district" to "Khulna")) as ApiResult.Ok
@@ -274,8 +272,6 @@ class AuthTest {
         assertEquals(1, server.requestCount)
     }
 
-    // --- token storage ---------------------------------------------------------------------------
-
     @Test
     fun `token survives a restart and a lost key signs out cleanly`() {
         val prefs = MemoryPrefs()
@@ -305,8 +301,6 @@ class AuthTest {
         assertTrue(prefs.map.isEmpty())
     }
 
-    // --- sign-up fields ----------------------------------------------------------------------------
-
     @Test
     fun `sign-up field rules match the console`() {
         val name = SignupField("name", type = FieldType.TEXT, required = true, min = 2.0, max = 5.0)
@@ -335,7 +329,6 @@ class AuthTest {
         assertEquals(FieldProblem.INVALID_PHONE, SignupForm.check(phone, "12"))
         assertEquals(FieldProblem.NOT_AN_OPTION, SignupForm.check(district, "Sylhet"))
         assertEquals(FieldProblem.NOT_TRUE_OR_FALSE, SignupForm.check(agree, "yes"))
-        // Profile edits: only given keys; clearing a required one is refused.
         assertEquals(emptyMap<String, FieldProblem>(), SignupForm.validate(all, mapOf("age" to 30), partial = true))
         assertEquals(mapOf("name" to FieldProblem.REQUIRED), SignupForm.validate(all, mapOf("name" to ""), partial = true))
     }

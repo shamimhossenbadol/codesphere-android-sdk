@@ -28,19 +28,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/**
- * Accounts: one email + password works in every Codesphere app (docs/API.md → auth). The token is
- * kept encrypted on the phone and sent with every call, module calls included. Design your own
- * screens; this class holds the logic.
- *
- * ```kotlin
- * when (val r = Codesphere.auth.logIn(email, password)) {
- *     is AuthResult.SignedIn -> goHome()
- *     is AuthResult.NeedsProfile -> showFields(r.fields) // then logIn(email, password, profile)
- *     is AuthResult.Failed -> showError(r.error.code)
- * }
- * ```
- */
 public class CodesphereAuth internal constructor(
     private val engine: HttpEngine,
     private val tokens: TokenStore,
@@ -48,20 +35,16 @@ public class CodesphereAuth internal constructor(
     private val deviceBody: () -> JsonObject,
     scope: CoroutineScope,
 ) {
-    /** The signed-in person (this app's profile included), or `null`. Updates on sign-in, sign-out and launch. */
     public val user: StateFlow<LaunchUser?> = combine(launch.state, tokens.flow) { state, token ->
         if (token == null) null else state.payloadOrNull?.user
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** This app's account settings from the console (mode, sign-up fields), or `null` before the first payload. */
     public val config: StateFlow<AuthConfig?> = launch.state
         .map { it.payloadOrNull?.config?.auth }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** True while a token is saved (the server may still reject it; then the SDK signs out by itself). */
     public val isSignedIn: Boolean get() = tokens.current() != null
 
-    /** Creates the account and this app's profile, then signs in. */
     public suspend fun signUp(email: String, password: String, profile: Map<String, Any?> = emptyMap()): AuthResult {
         localProblems(email, password, checkLength = true)?.let { return AuthResult.Failed(it) }
         val body = deviceBody() + mapOf(
@@ -72,10 +55,6 @@ public class CodesphereAuth internal constructor(
         return signIn("auth/signup", JsonObject(body))
     }
 
-    /**
-     * Signs in. The first sign-in to this app with an existing account may answer [AuthResult.NeedsProfile];
-     * call again with [profile] filled from those fields.
-     */
     public suspend fun logIn(email: String, password: String, profile: Map<String, Any?>? = null): AuthResult {
         localProblems(email, password, checkLength = false)?.let { return AuthResult.Failed(it) }
         val body = deviceBody() + buildMap {
@@ -86,10 +65,6 @@ public class CodesphereAuth internal constructor(
         return signIn("auth/login", JsonObject(body))
     }
 
-    /**
-     * Edits this app's profile: only the given keys change; `null` or "" clears an optional field.
-     * The user in [user] is updated on success.
-     */
     public suspend fun updateProfile(profile: Map<String, Any?>): ApiResult<ProfileUpdate> {
         val result = call(HttpMethod.PATCH, "me/profile", JsonObject(mapOf("profile" to profileJson(profile))))
         if (result !is ApiResult.Ok) return result as ApiResult.Err
@@ -111,14 +86,11 @@ public class CodesphereAuth internal constructor(
         return ApiResult.Ok(update, result.meta)
     }
 
-    /** E-mails a 6-digit code (valid 15 minutes). Same answer whether or not the email exists. */
     public suspend fun requestPasswordReset(email: String): ApiResult<Unit> {
         emailProblem(email)?.let { return ApiResult.Err(it) }
-        // 503 here means mail is not set up on the console: retrying would only keep the person waiting.
         return call(HttpMethod.POST, "auth/password/forgot", obj("email" to email.trim()), RetryPolicy.None).unit()
     }
 
-    /** Sets a new password with the e-mailed code. Signs out every session, this one included. */
     public suspend fun resetPassword(email: String, code: String, newPassword: String): ApiResult<Unit> {
         emailProblem(email)?.let { return ApiResult.Err(it) }
         passwordProblem(newPassword, "password")?.let { return ApiResult.Err(it) }
@@ -131,7 +103,6 @@ public class CodesphereAuth internal constructor(
         return result
     }
 
-    /** Changes the password. Other sessions are signed out; this one stays. */
     public suspend fun changePassword(currentPassword: String, newPassword: String): ApiResult<Unit> {
         passwordProblem(newPassword, "new_password")?.let { return ApiResult.Err(it) }
         return call(
@@ -140,10 +111,6 @@ public class CodesphereAuth internal constructor(
         ).unit()
     }
 
-    /**
-     * Signs out. The phone forgets the token even when the server cannot be reached, so the person is
-     * always signed out here; the result only says whether the server revoked it too.
-     */
     public suspend fun logOut(): ApiResult<Unit> {
         if (tokens.current() == null) return ApiResult.Ok(Unit, ResponseMeta(null, null))
         val result = call(HttpMethod.POST, "auth/logout", JsonObject(emptyMap()), RetryPolicy.None).unit()
@@ -151,17 +118,11 @@ public class CodesphereAuth internal constructor(
         return result
     }
 
-    /**
-     * Deletes the account in every Codesphere app (signed out everywhere, data erased now, record purged
-     * after 30 days). Needs the password; `AUTH_INVALID` when it is wrong.
-     */
     public suspend fun deleteAccount(password: String): ApiResult<Unit> {
         val result = call(HttpMethod.DELETE, "me", obj("password" to password)).unit()
         if (result is ApiResult.Ok) signOutLocally()
         return result
     }
-
-    // ── internals ──────────────────────────────────────────────────────────────────────────────
 
     private suspend fun signIn(path: String, body: JsonObject): AuthResult {
         when (val result = call(HttpMethod.POST, path, body)) {
@@ -238,12 +199,9 @@ public class CodesphereAuth internal constructor(
         const val PASSWORD_MAX: Int = 128
         private val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
         private val CODE = Regex("^[0-9]{6}$")
-
-        /** Retry only what surely never reached the server; answer 429 at once so the UI can say when. */
         val AUTH_RETRY: RetryPolicy = RetryPolicy(maxAttempts = 2, maxDelayMillis = 4_000, maxRetryAfterMillis = 0)
-
         fun profileJson(profile: Map<String, Any?>): JsonObject = JsonObject(
-            profile.mapValues { (_, v) ->
+            profile.mapValues { [_, v] ->
                 when (v) {
                     null -> JsonNull
                     is JsonElement -> v

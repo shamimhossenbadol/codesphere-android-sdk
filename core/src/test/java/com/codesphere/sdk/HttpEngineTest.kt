@@ -165,7 +165,6 @@ class HttpEngineTest {
         val offline = HttpEngine(OkHttpClient(), url, { emptyMap() }, { null }, ServerClock(), CodesphereLogger.Silent, sleep = { sleeps += it })
         val error = (offline.execute(HttpMethod.POST, "bootstrap", JsonObject.serializer(), retry = RetryPolicy(maxAttempts = 2)) as ApiResult.Err).error
         assertEquals(ErrorCode.NETWORK, error.code)
-        // Connection refused: the server surely did not act, so even a POST was retried once.
         assertEquals(1, sleeps.size)
     }
 

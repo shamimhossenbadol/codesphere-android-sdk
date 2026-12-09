@@ -41,8 +41,8 @@ dependencies {
     api(libs.kotlinx.coroutines.android)
     api(libs.kotlinx.serialization.json)
     api(libs.okhttp)
-    api(libs.firebase.messaging) // RemoteMessage is part of the public API (Codesphere.push.handle)
-    api(libs.androidx.activity) // ComponentActivity in Codesphere.push.requestPermission
+    api(libs.firebase.messaging)
+    api(libs.androidx.activity)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
 

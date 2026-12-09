@@ -6,15 +6,10 @@ import android.content.Intent
 import androidx.core.net.toUri
 import com.codesphere.sdk.CodesphereLogger
 
-/** Opens a notification's deep link. */
 internal fun interface LinkOpener {
     fun open(activity: Activity, link: String): Boolean
 }
 
-/**
- * The app's own handler first ([com.codesphere.sdk.push.PushConfig.onOpen]), then an activity of this
- * app with a matching `VIEW` filter, then (web and store links only) any app such as the browser.
- */
 internal class DeepLinks(
     private val custom: ((Activity, String) -> Boolean)?,
     private val logger: CodesphereLogger,
@@ -53,7 +48,6 @@ internal class DeepLinks(
     }
 
     private companion object {
-        /** Links that may leave the app. Others (intent:, file:, content:, …) open only inside it. */
         val EXTERNAL_SCHEMES = setOf("http", "https", "market")
     }
 }

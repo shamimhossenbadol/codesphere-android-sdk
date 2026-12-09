@@ -196,7 +196,6 @@ private fun BooleanInput(
     }
 }
 
-/** A read-only field that opens a picker on tap. */
 @Composable
 private fun Picker(value: String, label: String, error: String?, enabled: Boolean, @DrawableRes icon: Int, onOpen: () -> Unit) {
     Box {

@@ -14,7 +14,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
-/** The client side of the console contract (docs/API.md, ADR-027). */
 class ContractTest {
     @Test
     fun `launch payload from API md decodes`() {
@@ -67,7 +66,6 @@ class ContractTest {
         assertEquals(ErrorCode.SERVER_ERROR, ErrorCode.from("db_down", 502))
         assertEquals(ErrorCode.SERVICE_UNAVAILABLE, ErrorCode.from(null, 503))
         assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("new_thing", 418))
-        // Client-only codes cannot be forced by the server.
         assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("network", 400))
     }
 

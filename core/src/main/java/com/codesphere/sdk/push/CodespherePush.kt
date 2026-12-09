@@ -25,16 +25,6 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.coroutines.resume
 
-/**
- * Push notifications (docs/API.md → push). With Firebase set up in the app this is automatic: the
- * SDK syncs the FCM token, subscribes to the console's topics, creates the `general` channel, shows
- * pushes that arrive while the app is open and reports taps. Ask for the Android 13+ permission with
- * [requestPermission] at a moment that makes sense in your app.
- *
- * Apps with their own `FirebaseMessagingService`: remove the SDK's service in your manifest
- * (`tools:node="remove"` on `com.codesphere.sdk.push.CodespherePushService`) and call [onNewToken]
- * and [handle] from yours.
- */
 public class CodespherePush internal constructor(
     context: Context,
     private val controller: PushController,
@@ -46,25 +36,16 @@ public class CodespherePush internal constructor(
 ) {
     private val app = context.applicationContext
 
-    /** Firebase is set up in the app and push is on in [PushConfig]. */
     public val isAvailable: Boolean get() = controller.available
 
-    /** This install's FCM token, once Firebase gave one. */
     public val token: StateFlow<String?> get() = controller.token
 
-    /** Whether this app may show notifications (permission granted and not blocked in settings). */
     public val notificationsEnabled: StateFlow<Boolean> get() = controller.enabled
 
-    /** True on Android 13+ while the notification permission has not been granted. */
     public val needsPermission: Boolean
         get() = Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
-    /**
-     * Asks for the notification permission (Android 13+) and reports the answer to the console.
-     * Returns whether notifications can be shown. Below Android 13 it only reports the current state.
-     * Call it from a started activity, e.g. after explaining what the notifications are for.
-     */
     public suspend fun requestPermission(activity: ComponentActivity): Boolean {
         if (needsPermission) {
             withContext(Dispatchers.Main.immediate) {
@@ -86,15 +67,10 @@ public class CodespherePush internal constructor(
         return controller.enabled.value
     }
 
-    /** For apps with their own `FirebaseMessagingService.onNewToken`. */
     public fun onNewToken(token: String) {
         scope.launch { controller.onNewToken(token) }
     }
 
-    /**
-     * For apps with their own `FirebaseMessagingService.onMessageReceived`. Returns true when [message]
-     * was a Codesphere push (then the SDK showed it, when [PushConfig.showInForeground] is on).
-     */
     public fun handle(message: RemoteMessage): Boolean {
         if (!config.enabled) return false
         val data = message.data
@@ -104,7 +80,6 @@ public class CodespherePush internal constructor(
         val notification = message.notification
         if (config.showInForeground && isAvailable && notification != null) {
             val title = notification.title?.takeIf { it.isNotBlank() } ?: return true
-            // Never let showing it break the caller (often Firebase's thread).
             runCatching {
                 poster.show(
                     PushContent(
@@ -120,9 +95,5 @@ public class CodespherePush internal constructor(
         return true
     }
 
-    /**
-     * Handles a push tap in [intent]. The SDK does this by itself when an activity resumes; call it from
-     * `onNewIntent` only if your activity does not pass the new intent to `setIntent`.
-     */
     public fun handleIntent(activity: Activity, intent: Intent?): Boolean = opens.handle(activity, intent)
 }

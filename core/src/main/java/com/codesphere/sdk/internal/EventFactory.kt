@@ -4,10 +4,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Checks an event against the console's rules before it is queued (docs/API.md → bootstrap), so a bad
- * call fails here with a clear reason instead of being dropped silently on the server.
- */
 internal object EventFactory {
     private val NAME = Regex("^[a-z][a-z0-9_]{0,59}$")
     private val PROP_KEY = Regex("^[a-z][a-z0-9_]{0,39}$")

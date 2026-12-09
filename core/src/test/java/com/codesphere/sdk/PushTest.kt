@@ -98,8 +98,6 @@ class PushTest {
 
     private fun event(name: String) = QueuedEvent(name, "2026-12-07T09:00:00.000Z")
 
-    // ---- engagement in the launch queue ----
-
     @Test
     fun `reads and taps ride on the launch under the batch id and are forgotten after a 2xx`() = runTest {
         val q = queue()
@@ -114,7 +112,6 @@ class PushTest {
         assertEquals(listOf(4L), body["promotions_shown"]!!.jsonArray.map { it.jsonPrimitive.long })
         assertNull(body["events"])
 
-        // A retry sends the same batch; a read made meanwhile waits for the next one.
         q.addRead(listOf(29))
         assertEquals(body, q.prepare())
         q.delivered()
@@ -158,7 +155,6 @@ class PushTest {
         assertNull(after["events"])
         assertEquals(listOf(3L), after["notifications_read"]!!.jsonArray.map { it.jsonPrimitive.long })
 
-        // Without engagement the batch goes too.
         q.delivered()
         q.addEvent(event("book_open"))
         q.prepare()
@@ -172,14 +168,12 @@ class PushTest {
         q.addEvent(event("huge"))
         q.addOpened(9)
         q.prepare()
-        assertTrue(q.tooLarge()) // the single event goes, the tap stays
+        assertTrue(q.tooLarge())
         val body = q.prepare()
         assertNull(body["events"])
         assertEquals(listOf(9L), body["notifications_opened"]!!.jsonArray.map { it.jsonPrimitive.long })
-        assertFalse(q.tooLarge()) // engagement alone is never split or dropped
+        assertFalse(q.tooLarge())
     }
-
-    // ---- in-app list and unread count ----
 
     private inner class Inbox(scope: TestScope) {
         val queue = scope.queue()
@@ -210,7 +204,7 @@ class PushTest {
         assertEquals(3, box.notifications.unread.value)
 
         box.notifications.markRead(41)
-        box.notifications.markRead(41) // twice is still one
+        box.notifications.markRead(41)
         assertEquals(2, box.notifications.unread.value)
 
         box.notifications.onPushReceived()
@@ -219,7 +213,6 @@ class PushTest {
         box.notifications.markAllRead()
         assertEquals(0, box.notifications.unread.value)
 
-        // The launch delivers the reads; the server's new count already includes them.
         box.queue.prepare()
         box.queue.delivered()
         box.launchWithUnread(1)
@@ -237,7 +230,7 @@ class PushTest {
               {"id":10,"title":"Older","body":"b","image_url":null,"deep_link":null,"sent_at":"2026-12-05T09:00:00.000Z","read":false}
             ],"unread":2,"next_before":10}""",
         )
-        box.notifications.markRead(listOf(10, 11)) // 11 was read already
+        box.notifications.markRead(listOf(10, 11))
 
         val page = (box.notifications.page() as ApiResult.Ok).data
         assertEquals("/api/v1/notifications", server.takeRequest().url.encodedPath)
@@ -250,13 +243,10 @@ class PushTest {
         box.notifications.page(before = 10)
         assertEquals("10", server.takeRequest().url.queryParameter("before"))
 
-        // Tapping an item marks it read and opens its link.
         assertTrue(box.notifications.open(activity = android.app.Activity(), item = page.items[0]))
         assertEquals(listOf("app://book/12"), box.opened)
         assertEquals(0, box.notifications.unread.value)
     }
-
-    // ---- push taps ----
 
     @Test
     fun `a push tap is read from the launch intent extras`() {
@@ -264,12 +254,12 @@ class PushTest {
         val open = PushOpen.from { extras[it] }!!
         assertEquals(32L, open.notificationId)
         assertEquals("app://book/12", open.deepLink)
-        assertEquals("0:17_abc", open.key) // the separator never reaches the dedupe list
+        assertEquals("0:17_abc", open.key)
 
         assertEquals("n5", PushOpen.from { mapOf("notification_id" to "5")[it] }!!.key)
         assertNull(PushOpen.from { mapOf("notification_id" to "x")[it] })
         assertNull(PushOpen.from { mapOf("notification_id" to "0")[it] })
-        assertNull(PushOpen.from { emptyMap<String, String>()[it] }) // not ours: left to the app
+        assertNull(PushOpen.from { emptyMap<String, String>()[it] })
     }
 
     @Test
@@ -286,8 +276,6 @@ class PushTest {
         assertEquals(listOf(32L, 33L), q.prepare()["notifications_opened"]!!.jsonArray.map { it.jsonPrimitive.long })
     }
 
-    // ---- token and permission sync ----
-
     private fun controller(platform: FakePlatform, prefs: MemoryPrefs = MemoryPrefs(), known: Boolean = true) =
         PushController(platform, prefs, engine(), CodesphereLogger.Silent, deviceKnown = { known })
 
@@ -296,7 +284,7 @@ class PushTest {
         val platform = FakePlatform()
         val prefs = MemoryPrefs()
         val fresh = controller(platform, prefs, known = false)
-        fresh.refreshToken() // device unknown to the console: no PUT, the launch carries it
+        fresh.refreshToken()
         val fields = fresh.launchFields()
         assertEquals("token-1", fields["fcm_token"]!!.jsonPrimitive.content)
         assertEquals("true", fields["push_enabled"]!!.jsonPrimitive.content)
@@ -354,7 +342,7 @@ class PushTest {
         assertEquals(listOf("all", "app_islamic-pdf"), platform.subscribed)
 
         push.syncTopics(listOf("all", "app_islamic-pdf"))
-        assertEquals(2, platform.subscribed.size) // nothing new
+        assertEquals(2, platform.subscribed.size)
 
         push.syncTopics(listOf("all"))
         assertEquals(listOf("app_islamic-pdf"), platform.unsubscribed)

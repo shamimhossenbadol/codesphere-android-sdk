@@ -2,18 +2,15 @@ package com.codesphere.sdk
 
 import android.util.Log
 
-/** Receives the SDK's log lines. Tokens, passwords and API keys are never logged. */
 public fun interface CodesphereLogger {
     public fun log(level: Level, message: String, error: Throwable?)
 
     public enum class Level { DEBUG, INFO, WARN, ERROR }
 
     public companion object {
-        /** Logcat entries are cut at about 4 KB: longer messages are split at line breaks. */
         private const val MAX_CHUNK = 3_800
         private const val TAG = "Codesphere"
 
-        /** Logcat under the tag `Codesphere` (filter with `tag:Codesphere`). */
         public val Logcat: CodesphereLogger = CodesphereLogger { level, message, error ->
             val chunks = chunk(message)
             chunks.forEachIndexed { i, text ->
@@ -27,7 +24,6 @@ public fun interface CodesphereLogger {
             }
         }
 
-        /** Drops everything. */
         public val Silent: CodesphereLogger = CodesphereLogger { _, _, _ -> }
 
         internal fun chunk(message: String): List<String> {

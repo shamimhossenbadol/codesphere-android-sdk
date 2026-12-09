@@ -19,7 +19,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-/** What a push shows: from `RemoteMessage.notification` plus its `data`. */
 internal data class PushContent(
     val open: PushOpen,
     val title: String,
@@ -28,10 +27,6 @@ internal data class PushContent(
     val channelId: String?,
 )
 
-/**
- * Shows Codesphere pushes that arrive while the app is open (the system shows them itself when the
- * app is in the background), in the `general` channel, with the image when it loads in time.
- */
 internal class NotificationPoster(
     context: Context,
     private val config: PushConfig,
@@ -41,7 +36,6 @@ internal class NotificationPoster(
     private val app = context.applicationContext
     private val images = client.newBuilder().callTimeout(IMAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
 
-    /** Creates the `general` channel unless the app made it already (then its settings stay). */
     fun ensureChannel() {
         val manager = NotificationManagerCompat.from(app)
         if (manager.getNotificationChannelCompat(CHANNEL_ID) != null) return
@@ -52,7 +46,6 @@ internal class NotificationPoster(
         )
     }
 
-    /** Runs on FCM's worker thread (it allows a few seconds): the image download blocks briefly. */
     fun show(content: PushContent): Boolean {
         if (!canPost()) return false
         val tap = Intent(app, PushOpenActivity::class.java).apply {
@@ -90,7 +83,6 @@ internal class NotificationPoster(
             logger.log(CodesphereLogger.Level.WARN, "notification not shown: permission missing", e)
             false
         } catch (e: RuntimeException) {
-            // A bad icon or channel set by the app: skip this notification, never crash the app.
             logger.log(CodesphereLogger.Level.ERROR, "notification not shown", e)
             false
         }
@@ -102,10 +94,6 @@ internal class NotificationPoster(
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
 
-    /**
-     * The app's icon choice, else the SDK's bell. Never the launcher icon (Android draws a coloured
-     * icon as a white blob) and never 0 (Android refuses the notification).
-     */
     private fun smallIcon(): Int {
         if (config.smallIcon != 0) return config.smallIcon
         val fromMeta = metaData()?.getInt(META_ICON, 0) ?: 0
@@ -127,7 +115,6 @@ internal class NotificationPoster(
         }.metaData
     }.getOrNull()
 
-    /** Downloads and scales the image; null when it is slow, too big or not an image. */
     private fun loadImage(url: String): Bitmap? = runCatching {
         if (!url.startsWith("https://") && !url.startsWith("http://")) return null
         images.newCall(Request.Builder().url(url).build()).execute().use { response ->

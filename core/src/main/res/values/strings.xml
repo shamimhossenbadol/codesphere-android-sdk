@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Name of the notification channel for Codesphere pushes (Settings → Notifications). -->
     <string name="cs_channel_general">Notifications</string>
 </resources>
