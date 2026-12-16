@@ -436,3 +436,7 @@ public declaration in a minor release.
 The workflow needs these repository secrets: `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` (a
 Central Portal user token), `SIGNING_KEY` (ASCII-armoured private GPG key), `SIGNING_KEY_ID` and
 `SIGNING_PASSWORD`.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
