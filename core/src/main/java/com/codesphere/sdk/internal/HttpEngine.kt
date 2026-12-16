@@ -7,8 +7,11 @@ import com.codesphere.sdk.api.ErrorCode
 import com.codesphere.sdk.api.HttpMethod
 import com.codesphere.sdk.api.ResponseMeta
 import com.codesphere.sdk.api.RetryPolicy
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -40,10 +43,11 @@ internal class HttpEngine(
     val clock: ServerClock,
     private val logger: CodesphereLogger,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
-    private val isArchived: () -> Boolean = { false },
+    private val refuse: () -> ApiError? = { null },
     private val onArchived: () -> Unit = {},
     private val onAuthRequired: () -> Unit = {},
     private val log: HttpLog = HttpLog(logger, enabled = false),
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun <T> execute(
         method: HttpMethod,
@@ -57,15 +61,14 @@ internal class HttpEngine(
         var attempt = 0
         val id = log.nextId()
         while (true) {
-            val result = once(id, attempt + 1, method, path, query, body, deserializer)
+            val result = withContext(io) { once(id, attempt + 1, method, path, query, body, deserializer) }
             val error = (result as? ApiResult.Err)?.error ?: return result
             if (attempt + 1 >= retry.maxAttempts) return result
             val wait: Long = when {
-                error.code == ErrorCode.RATE_LIMITED ->
-                    error.retryAfterSeconds?.times(1_000)?.takeIf { it <= retry.maxRetryAfterMillis }
-                        ?: return result
-                !error.code.isRetryable -> return result
+                error.isRateLimited -> retry.retryAfter(error.retryAfterSeconds) ?: return result
+                !error.isRetryable -> return result
                 !idempotent && !surelyNotProcessed(error) -> return result
+                error.isUnavailable && error.retryAfterSeconds != null -> retry.retryAfter(error.retryAfterSeconds) ?: return result
                 else -> retry.delayFor(attempt)
             }
             if (log.enabled) {
@@ -82,9 +85,9 @@ internal class HttpEngine(
         }
     }
 
-    private fun surelyNotProcessed(error: ApiError): Boolean = when (error.code) {
-        ErrorCode.SERVICE_UNAVAILABLE -> true
-        ErrorCode.NETWORK -> error.cause.let {
+    private fun surelyNotProcessed(error: ApiError): Boolean = when {
+        error.isUnavailable -> true
+        error.code == ErrorCode.NETWORK -> error.cause.let {
             it is UnknownHostException || it is ConnectException || it is NoRouteToHostException ||
                 it is SSLHandshakeException
         }
@@ -100,15 +103,18 @@ internal class HttpEngine(
         body: JsonElement?,
         deserializer: DeserializationStrategy<T>,
     ): ApiResult<T> {
-        fun refuse(code: ErrorCode, status: Int, message: String): ApiResult<T> {
+        fun refused(code: ErrorCode, status: Int, message: String): ApiResult<T> {
             log.refused(id, method.name, path, message)
             return localError(code, status, message)
         }
-        if (isArchived()) return refuse(ErrorCode.APP_ARCHIVED, 410, "This app is retired; calls are stopped.")
-        val url = buildUrl(path, query) ?: return refuse(ErrorCode.BAD_REQUEST, 0, "Invalid path: $path")
+        refuse()?.let { error ->
+            log.refused(id, method.name, path, error.message)
+            return ApiResult.Err(error)
+        }
+        val url = buildUrl(path, query) ?: return refused(ErrorCode.BAD_REQUEST, 0, "Invalid path: $path")
         val bytes = body?.let { CodesphereJson.encodeToString(JsonElement.serializer(), it).toByteArray() }
         if (bytes != null && bytes.size > MAX_BODY_BYTES) {
-            return refuse(ErrorCode.PAYLOAD_TOO_LARGE, 413, "Body is ${bytes.size} bytes; the limit is $MAX_BODY_BYTES.")
+            return refused(ErrorCode.PAYLOAD_TOO_LARGE, 413, "Body is ${bytes.size} bytes; the limit is $MAX_BODY_BYTES.")
         }
         val requestBody = when {
             bytes != null -> bytes.toRequestBody(JSON)
@@ -210,7 +216,7 @@ internal class HttpEngine(
             }
         } ?: emptyMap()
         return ApiError(
-            code = ErrorCode.from(raw, status),
+            code = ErrorCode.from(raw),
             rawCode = raw.ifEmpty { "http_$status" },
             message = json.string("message").orEmpty(),
             status = status,

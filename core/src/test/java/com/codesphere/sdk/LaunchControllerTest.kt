@@ -62,11 +62,11 @@ class LaunchControllerTest {
             call = { body -> bodies += body; replies.removeFirst() },
             requestBody = { JsonObject(emptyMap()) },
             payloadStore = store,
-            prefs = prefs,
-            currentVersion = version,
+            currentVersion = { version },
             logger = CodesphereLogger.Silent,
             now = { clock },
             onSessionInvalid = { invalidSessions++ },
+            random = ZeroRandom,
         )
     }
 
@@ -128,15 +128,50 @@ class LaunchControllerTest {
     }
 
     @Test
-    fun `app_archived stops calling for a day`() = runTest {
-        val h = Harness(this, ArrayDeque(listOf(err(ErrorCode.APP_ARCHIVED, 410))))
+    fun `app_archived pauses calls for about an hour, then checks again`() = runTest {
+        val h = Harness(this, ArrayDeque(listOf(err(ErrorCode.APP_ARCHIVED, 410), ApiResult.Ok(payload(), meta))))
         h.controller.start()
         h.controller.onForeground()
         idle()
         assertTrue(h.controller.state.value is LaunchState.Failed)
+        assertEquals(ErrorCode.APP_ARCHIVED, h.controller.archivedError()?.code)
         h.controller.refresh()
         idle()
         assertEquals(1, h.bodies.size)
+
+        h.clock += 47 * 60_000
+        assertEquals(ErrorCode.APP_ARCHIVED, h.controller.archivedError()?.code)
+        h.clock += 2 * 60_000
+        idle()
+        assertNull(h.controller.archivedError())
+        assertEquals(2, h.bodies.size)
+        assertTrue(h.controller.state.value is LaunchState.Ready)
+    }
+
+    @Test
+    fun `a cold start checks an archived app again`() = runTest {
+        val first = Harness(this, ArrayDeque(listOf(err(ErrorCode.APP_ARCHIVED, 410))))
+        first.controller.start()
+        first.controller.onForeground()
+        runCurrent()
+        first.controller.onBackground()
+        val second = Harness(this, ArrayDeque(listOf(ApiResult.Ok(payload(), meta))))
+        second.controller.start()
+        second.controller.onForeground()
+        runCurrent()
+        assertEquals(1, second.bodies.size)
+    }
+
+    @Test
+    fun `503 honours Retry-After`() = runTest {
+        val h = Harness(this, ArrayDeque(listOf(err(ErrorCode.SERVICE_UNAVAILABLE, 503, retryAfter = 90), ApiResult.Ok(payload(), meta))))
+        h.controller.start()
+        h.controller.onForeground()
+        runCurrent()
+        advanceTimeBy(89_000)
+        assertEquals(1, h.bodies.size)
+        advanceTimeBy(2_000)
+        assertEquals(2, h.bodies.size)
     }
 
     @Test
@@ -167,7 +202,7 @@ class LaunchControllerTest {
         h.controller.onForeground()
         idle()
         assertEquals("v1", h.bodies.single()["more_apps_version"]!!.jsonPrimitive.content)
-        val apps = (h.controller.state.value as LaunchState.Ready).payload.moreApps!!.items!!
+        val apps = (h.controller.state.value as LaunchState.Ready).payload.moreApps
         assertEquals("PDF", apps.single().name)
     }
 
@@ -210,4 +245,8 @@ class LaunchControllerTest {
 private fun TestScope.idle() {
     advanceTimeBy(3_600_000)
     runCurrent()
+}
+
+internal object ZeroRandom : kotlin.random.Random() {
+    override fun nextBits(bitCount: Int): Int = 0
 }

@@ -75,7 +75,7 @@ public object SignupForm {
 
     private fun isRealDate(text: String): Boolean {
         val m = DATE.matchEntire(text) ?: return false
-        val [y, mo, d] = m.destructured
+        val (y, mo, d) = m.destructured
         return runCatching {
             Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
                 isLenient = false

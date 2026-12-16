@@ -6,12 +6,12 @@ import com.codesphere.sdk.api.ErrorCode
 import com.codesphere.sdk.api.HttpMethod
 import com.codesphere.sdk.api.ResponseMeta
 import com.codesphere.sdk.api.RetryPolicy
-import com.codesphere.sdk.internal.CodesphereJson
+import com.codesphere.sdk.CodesphereLogger
+import com.codesphere.sdk.internal.LaunchDecoder
 import com.codesphere.sdk.internal.HttpEngine
 import com.codesphere.sdk.internal.LaunchController
 import com.codesphere.sdk.internal.TokenStore
 import com.codesphere.sdk.launch.AuthConfig
-import com.codesphere.sdk.launch.LaunchPayload
 import com.codesphere.sdk.launch.LaunchUser
 import com.codesphere.sdk.launch.SignupField
 import com.codesphere.sdk.launch.payloadOrNull
@@ -40,7 +40,7 @@ public class CodesphereAuth internal constructor(
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     public val config: StateFlow<AuthConfig?> = launch.state
-        .map { it.payloadOrNull?.config?.auth }
+        .map { it.payloadOrNull?.auth }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     public val isSignedIn: Boolean get() = tokens.current() != null
@@ -99,7 +99,7 @@ public class CodesphereAuth internal constructor(
             HttpMethod.POST, "auth/password/reset",
             obj("email" to email.trim(), "code" to code.trim(), "password" to newPassword),
         ).unit()
-        if (result is ApiResult.Ok && tokens.current() != null) signOutLocally()
+        if (result is ApiResult.Ok && hasToken()) signOutLocally()
         return result
     }
 
@@ -112,7 +112,7 @@ public class CodesphereAuth internal constructor(
     }
 
     public suspend fun logOut(): ApiResult<Unit> {
-        if (tokens.current() == null) return ApiResult.Ok(Unit, ResponseMeta(null, null))
+        if (!hasToken()) return ApiResult.Ok(Unit, ResponseMeta(null, null))
         val result = call(HttpMethod.POST, "auth/logout", JsonObject(emptyMap()), RetryPolicy.None).unit()
         signOutLocally()
         return result
@@ -141,22 +141,27 @@ public class CodesphereAuth internal constructor(
                 val token = (data["token"] as? JsonPrimitive)?.contentOrNull
                 if (token == null || !TokenStore.TOKEN.matches(token)) {
                     return AuthResult.Failed(
-                        ApiError(ErrorCode.INVALID_RESPONSE, ErrorCode.INVALID_RESPONSE.wire, "No token in the answer", 200),
+                        ApiError.local(ErrorCode.INVALID_RESPONSE, "No token in the answer", 200),
                     )
                 }
-                tokens.set(token)
+                tokens.update(token)
                 launch.accept(data)
-                val user = runCatching { CodesphereJson.decodeFromJsonElement(LaunchPayload.serializer(), data).user }.getOrNull()
+                val user = LaunchDecoder(CodesphereLogger.Silent).decode(data).user
                     ?: return AuthResult.Failed(
-                        ApiError(ErrorCode.INVALID_RESPONSE, ErrorCode.INVALID_RESPONSE.wire, "No user in the answer", 200),
+                        ApiError.local(ErrorCode.INVALID_RESPONSE, "No user in the answer", 200),
                     )
                 return AuthResult.SignedIn(user)
             }
         }
     }
 
+    private suspend fun hasToken(): Boolean {
+        tokens.ensureLoaded()
+        return tokens.current() != null
+    }
+
     private suspend fun signOutLocally() {
-        tokens.set(null)
+        tokens.update(null)
         launch.editCached { raw -> JsonObject(raw + ("user" to JsonNull)) }
     }
 
@@ -201,7 +206,7 @@ public class CodesphereAuth internal constructor(
         private val CODE = Regex("^[0-9]{6}$")
         val AUTH_RETRY: RetryPolicy = RetryPolicy(maxAttempts = 2, maxDelayMillis = 4_000, maxRetryAfterMillis = 0)
         fun profileJson(profile: Map<String, Any?>): JsonObject = JsonObject(
-            profile.mapValues { [_, v] ->
+            profile.mapValues { (_, v) ->
                 when (v) {
                     null -> JsonNull
                     is JsonElement -> v

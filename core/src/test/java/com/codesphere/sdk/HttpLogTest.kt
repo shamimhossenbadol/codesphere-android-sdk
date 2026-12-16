@@ -8,6 +8,7 @@ import com.codesphere.sdk.internal.ServerClock
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -84,6 +85,31 @@ class HttpLogTest {
         server.close()
         engine(enabled = true).execute(HttpMethod.GET, "notifications", JsonObject.serializer(), retry = RetryPolicy.None)
         assertTrue(lines.last().second, lines.last().second.startsWith("✕ #1 GET /api/v1/notifications · no answer after "))
+    }
+
+    @Test
+    fun `an error code is shown in answers and masked only in requests`() {
+        val body = buildJsonObject {
+            put("code", "482913")
+            put("error", buildJsonObject { put("code", "otp_expired") })
+        }
+        assertEquals("\"•••\"", HttpLog.redact(body).jsonObject["code"].toString())
+        val answer = HttpLog.redact(body, request = false).jsonObject
+        assertEquals("\"482913\"", answer["code"].toString())
+        assertTrue(answer.toString().contains("otp_expired"))
+    }
+
+    @Test
+    fun `bodies are hidden when the app is not debuggable`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"secret_note":"abc"},$meta}""").build())
+        val quiet = HttpEngine(
+            OkHttpClient(), server.url("/api/v1/"), { emptyMap() }, { null }, ServerClock(), capture,
+            sleep = {}, log = HttpLog(capture, enabled = true, bodies = false),
+        )
+        quiet.execute(HttpMethod.POST, "x", JsonObject.serializer(), body = buildJsonObject { put("email", "r@x.com") }, retry = RetryPolicy.None)
+        assertEquals(2, lines.size)
+        assertTrue(lines.all { "(body hidden: the app is not debuggable)" in it.second })
+        assertFalse(lines.any { "r@x.com" in it.second || "secret_note" in it.second })
     }
 
     @Test

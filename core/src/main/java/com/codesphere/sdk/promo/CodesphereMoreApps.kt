@@ -18,7 +18,7 @@ public class CodesphereMoreApps internal constructor(
     scope: CoroutineScope,
 ) {
     public val apps: StateFlow<List<MoreApp>> = launchState
-        .map { it.payloadOrNull?.moreApps?.items.orEmpty() }
+        .map { it.payloadOrNull?.moreApps.orEmpty() }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 

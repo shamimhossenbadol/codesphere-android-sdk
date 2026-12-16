@@ -1,0 +1,138 @@
+public final class com/codesphere/sdk/ui/CodesphereDialogKt {
+	public static final fun CodesphereDialog (ZLkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZZLandroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/codesphere/sdk/ui/CodesphereMotion {
+	public static final field $stable I
+	public static final field BASE_MILLIS I
+	public static final field FAST_MILLIS I
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/CodesphereMotion;
+	public static final field SLOW_MILLIS I
+	public static final field STAGGER_MILLIS I
+	public final fun enterSpring ()Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public final fun exit (I)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public static synthetic fun exit$default (Lcom/codesphere/sdk/ui/CodesphereMotion;IILjava/lang/Object;)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public final fun fadeIn (I)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public static synthetic fun fadeIn$default (Lcom/codesphere/sdk/ui/CodesphereMotion;IILjava/lang/Object;)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public final fun getEaseSoft ()Landroidx/compose/animation/core/CubicBezierEasing;
+	public final fun getEmphasizedAccelerate ()Landroidx/compose/animation/core/CubicBezierEasing;
+	public final fun getEmphasizedDecelerate ()Landroidx/compose/animation/core/CubicBezierEasing;
+	public final fun soft (II)Landroidx/compose/animation/core/FiniteAnimationSpec;
+	public static synthetic fun soft$default (Lcom/codesphere/sdk/ui/CodesphereMotion;IIILjava/lang/Object;)Landroidx/compose/animation/core/FiniteAnimationSpec;
+}
+
+public final class com/codesphere/sdk/ui/ComposableSingletons$CodesphereDialogKt {
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$CodesphereDialogKt;
+	public fun <init> ()V
+	public final fun getLambda$-663451056$ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-835733511$ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/codesphere/sdk/ui/ComposableSingletons$NotificationListKt {
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$NotificationListKt;
+	public fun <init> ()V
+	public final fun getLambda$-1244307627$ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/codesphere/sdk/ui/ComposableSingletons$PromotionDialogKt {
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$PromotionDialogKt;
+	public fun <init> ()V
+	public final fun getLambda$-1359281911$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1566510354$ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$2049554641$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$56440040$ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$915598556$ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/codesphere/sdk/ui/ComposableSingletons$SignupFieldsKt {
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$SignupFieldsKt;
+	public fun <init> ()V
+	public final fun getLambda$119635076$ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$2050760710$ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/codesphere/sdk/ui/ComposableSingletons$UpdateScreensKt {
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$UpdateScreensKt;
+	public fun <init> ()V
+	public final fun getLambda$-1191011046$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-1207113374$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-407219027$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-839663069$ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1786976882$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$910576916$ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/codesphere/sdk/ui/MoreAppsKt {
+	public static final fun MoreAppsList (Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/MoreAppsTexts;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun MoreAppsRow (Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/MoreAppsTexts;ZLandroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/codesphere/sdk/ui/MoreAppsTexts {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getGet ()Ljava/lang/String;
+	public final fun getOpen ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/ui/NotificationListKt {
+	public static final fun NotificationList (Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/NotificationTexts;Landroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/codesphere/sdk/ui/NotificationTexts {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEmpty ()Ljava/lang/String;
+	public final fun getError ()Ljava/lang/String;
+	public final fun getMarkAllRead ()Ljava/lang/String;
+	public final fun getRetry ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/ui/PromotionDialogKt {
+	public static final fun PromotionDialog (Lcom/codesphere/sdk/ui/PromotionTexts;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/codesphere/sdk/ui/PromotionTexts {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBadge ()Ljava/lang/String;
+	public final fun getClose ()Ljava/lang/String;
+	public final fun getNotNow ()Ljava/lang/String;
+	public final fun getOpen ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/ui/SignupFieldsKt {
+	public static final fun SignupFields (Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function2;Landroidx/compose/ui/Modifier;Ljava/util/Map;Ljava/util/Map;ZLandroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/codesphere/sdk/ui/UpdateGateKt {
+	public static final fun UpdateGate (Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/UpdateTexts;ILkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun UpdateGate (Lcom/codesphere/sdk/launch/UpdatePolicy;Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/UpdateTexts;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun rememberStoreOpener (Landroidx/compose/runtime/Composer;I)Lkotlin/jvm/functions/Function1;
+}
+
+public final class com/codesphere/sdk/ui/UpdateScreensKt {
+	public static final fun ForceUpdateScreen (Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/UpdateTexts;Landroidx/compose/runtime/Composer;II)V
+	public static final fun SoftUpdateDialog (ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/codesphere/sdk/ui/UpdateTexts;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/codesphere/sdk/ui/UpdateTexts {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBadge ()Ljava/lang/String;
+	public final fun getForceBody ()Ljava/lang/String;
+	public final fun getForceTitle ()Ljava/lang/String;
+	public final fun getLater ()Ljava/lang/String;
+	public final fun getSoftBody ()Ljava/lang/String;
+	public final fun getSoftTitle ()Ljava/lang/String;
+	public final fun getUpdate ()Ljava/lang/String;
+}
+

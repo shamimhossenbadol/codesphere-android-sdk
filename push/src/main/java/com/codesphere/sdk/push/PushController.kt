@@ -1,9 +1,6 @@
-package com.codesphere.sdk.internal
+package com.codesphere.sdk.push
 
 import com.codesphere.sdk.CodesphereLogger
-import com.codesphere.sdk.api.ApiResult
-import com.codesphere.sdk.api.ErrorCode
-import com.codesphere.sdk.api.HttpMethod
 import com.codesphere.sdk.api.RetryPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +10,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+internal sealed interface SyncResult {
+    data object Sent : SyncResult
+    data object DeviceUnknown : SyncResult
+    class Failed(val code: String) : SyncResult
+}
 
 internal interface PushPlatform {
     val available: Boolean
@@ -25,10 +28,11 @@ internal interface PushPlatform {
 
 internal class PushController(
     private val platform: PushPlatform,
-    private val prefs: KeyValueStore,
-    private val engine: HttpEngine,
+    private val prefs: PushPrefs,
+    private val send: suspend (JsonObject) -> SyncResult,
     private val logger: CodesphereLogger,
     private val deviceKnown: () -> Boolean,
+    private val allowed: () -> Boolean = { true },
 ) {
     private val mutex = Mutex()
     private val _token = MutableStateFlow(if (platform.available) prefs.getString(KEY_TOKEN) else null)
@@ -79,21 +83,20 @@ internal class PushController(
         _enabled.value = enabled
         val token = _token.value
         val want = state(token, enabled)
-        if (want == prefs.getString(KEY_SYNCED) || !deviceKnown()) return@withLock
+        if (!allowed() || want == prefs.getString(KEY_SYNCED) || !deviceKnown()) return@withLock
         val body = buildJsonObject {
             if (token != null) put("fcm_token", token)
             put("push_enabled", enabled)
         }
-        when (val r = engine.execute(HttpMethod.PUT, "device/push", JsonObject.serializer(), body = body, retry = SYNC_RETRY)) {
-            is ApiResult.Ok -> prefs.putString(KEY_SYNCED, want)
-            is ApiResult.Err -> if (r.error.code != ErrorCode.NOT_FOUND) {
-                logger.log(CodesphereLogger.Level.WARN, "push state not sent: ${r.error.rawCode} (the next launch sends it)", null)
-            }
+        when (val sent = send(body)) {
+            SyncResult.Sent -> prefs.putString(KEY_SYNCED, want)
+            SyncResult.DeviceUnknown -> Unit
+            is SyncResult.Failed -> logger.log(CodesphereLogger.Level.WARN, "push state not sent: ${sent.code} (the next launch sends it)", null)
         }
     }
 
     suspend fun syncTopics(topics: List<String>) = mutex.withLock {
-        if (!platform.available) return@withLock
+        if (!platform.available || !allowed()) return@withLock
         val token = _token.value ?: return@withLock
         val wanted = topics.filter { TOPIC.matches(it) }.toSet()
         val saved = prefs.getString(KEY_TOPICS)?.split('\n')

@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.api.ApiResult
-import com.codesphere.sdk.push.NotificationItem
+import com.codesphere.sdk.notifications.NotificationItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -79,6 +80,7 @@ public fun NotificationList(
     val activity = LocalActivity.current
     val unread by Codesphere.notifications.unread.collectAsStateWithLifecycle()
     val items = remember { mutableStateListOf<NotificationItem>() }
+    val readHere = remember { mutableStateMapOf<Long, Boolean>() }
     var nextBefore by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
@@ -145,7 +147,7 @@ public fun NotificationList(
                             TextButton(
                                 onClick = {
                                     Codesphere.notifications.markAllRead()
-                                    items.replaceAll { it.copy(read = true) }
+                                    items.forEach { readHere[it.id] = true }
                                 },
                                 shape = ButtonShape,
                             ) {
@@ -168,9 +170,8 @@ public fun NotificationList(
                                     color = MaterialTheme.colorScheme.outlineVariant,
                                 )
                             }
-                            NotificationRow(item) {
-                                val i = items.indexOfFirst { it.id == item.id }
-                                if (i >= 0) items[i] = item.copy(read = true)
+                            NotificationRow(RowData(item, read = item.read || readHere[item.id] == true)) {
+                                readHere[item.id] = true
                                 if (onItemClick != null) {
                                     Codesphere.notifications.markRead(item.id)
                                     onItemClick(item)
@@ -201,8 +202,18 @@ public fun NotificationList(
     }
 }
 
+private class RowData(
+    val title: String,
+    val body: String,
+    val imageUrl: String?,
+    val sentAt: String?,
+    val read: Boolean,
+) {
+    constructor(item: NotificationItem, read: Boolean) : this(item.title, item.body, item.imageUrl, item.sentAt, read)
+}
+
 @Composable
-private fun NotificationRow(item: NotificationItem, onClick: () -> Unit) {
+private fun NotificationRow(item: RowData, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val dot by animateFloatAsState(
         targetValue = if (item.read) 0f else 1f,
@@ -302,9 +313,9 @@ private fun Message(text: String, failed: Boolean, action: String?, onAction: ()
 private fun NotificationRowPreview() {
     MaterialTheme {
         Column {
-            NotificationRow(NotificationItem(id = 1, title = "New chapter is out", body = "Chapter 12 of your book is ready to read.")) {}
+            NotificationRow(RowData("New chapter is out", "Chapter 12 of your book is ready to read.", null, null, read = false)) {}
             HorizontalDivider(Modifier.padding(start = 32.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            NotificationRow(NotificationItem(id = 2, title = "Welcome", body = "Thanks for joining.", read = true)) {}
+            NotificationRow(RowData("Welcome", "Thanks for joining.", null, null, read = true)) {}
         }
     }
 }

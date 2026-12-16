@@ -1,0 +1,45 @@
+public final class com/codesphere/sdk/push/CodespherePush {
+	public final fun getNeedsPermission ()Z
+	public final fun getNotificationsEnabled ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getToken ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun handle (Lcom/google/firebase/messaging/RemoteMessage;)Z
+	public final fun handleIntent (Landroid/app/Activity;Landroid/content/Intent;)Z
+	public final fun isAvailable ()Z
+	public final fun onNewToken (Ljava/lang/String;)V
+	public final fun requestPermission (Landroidx/activity/ComponentActivity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public class com/codesphere/sdk/push/CodespherePushService : com/google/firebase/messaging/FirebaseMessagingService {
+	public fun <init> ()V
+	public fun onMessageReceived (Lcom/google/firebase/messaging/RemoteMessage;)V
+	public fun onNewToken (Ljava/lang/String;)V
+}
+
+public final class com/codesphere/sdk/push/CodespherePushSetup {
+	public static final fun enablePush (Lcom/codesphere/sdk/Codesphere;Lcom/codesphere/sdk/push/PushConfig;)V
+	public static synthetic fun enablePush$default (Lcom/codesphere/sdk/Codesphere;Lcom/codesphere/sdk/push/PushConfig;ILjava/lang/Object;)V
+	public static final fun getPush (Lcom/codesphere/sdk/Codesphere;)Lcom/codesphere/sdk/push/CodespherePush;
+}
+
+public final class com/codesphere/sdk/push/PushConfig {
+	public final fun getColor ()Ljava/lang/Integer;
+	public final fun getShowInForeground ()Z
+	public final fun getSmallIcon ()I
+}
+
+public final class com/codesphere/sdk/push/PushConfig$Builder {
+	public fun <init> ()V
+	public final fun build ()Lcom/codesphere/sdk/push/PushConfig;
+	public final fun getColor ()Ljava/lang/Integer;
+	public final fun getShowInForeground ()Z
+	public final fun getSmallIcon ()I
+	public final fun setColor (Ljava/lang/Integer;)V
+	public final fun setShowInForeground (Z)V
+	public final fun setSmallIcon (I)V
+}
+
+public final class com/codesphere/sdk/push/PushConfigKt {
+	public static final fun PushConfig (Lkotlin/jvm/functions/Function1;)Lcom/codesphere/sdk/push/PushConfig;
+	public static synthetic fun PushConfig$default (Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/codesphere/sdk/push/PushConfig;
+}
+

@@ -289,8 +289,7 @@ class AnalyticsTest {
             call = { bodies += it; replies.removeFirst() },
             requestBody = { JsonObject(emptyMap()) },
             payloadStore = MemoryStore(),
-            prefs = MemoryPrefs(),
-            currentVersion = 1,
+            currentVersion = { 1 },
             logger = CodesphereLogger.Silent,
             queue = q,
         )
@@ -322,8 +321,7 @@ class AnalyticsTest {
             call = { bodies += it; replies.removeFirst() },
             requestBody = { JsonObject(emptyMap()) },
             payloadStore = MemoryStore(),
-            prefs = MemoryPrefs(),
-            currentVersion = 1,
+            currentVersion = { 1 },
             logger = CodesphereLogger.Silent,
             queue = q,
         )

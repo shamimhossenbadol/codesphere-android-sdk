@@ -72,7 +72,7 @@ class AuthTest {
         val tokens = TokenStore(prefs, XorCipher(), CodesphereLogger.Silent)
         val payloads = MemoryStore()
         val engine = HttpEngine(
-            OkHttpClient(), server.url("/api/v1/"), { mapOf("X-App-Key" to "k") }, { tokens.current() },
+            OkHttpClient(), server.url("/api/v1/"), { mapOf("X-App-Key" to "k") }, { tokens.currentLoaded() },
             ServerClock(), CodesphereLogger.Silent, sleep = {}, onAuthRequired = { tokens.set(null) },
         )
         val launch = LaunchController(
@@ -80,8 +80,7 @@ class AuthTest {
             call = { error("no bootstrap in these tests") },
             requestBody = { JsonObject(emptyMap()) },
             payloadStore = payloads,
-            prefs = prefs,
-            currentVersion = 1,
+            currentVersion = { 1 },
             logger = CodesphereLogger.Silent,
             onSessionInvalid = { tokens.set(null) },
         )
@@ -276,11 +275,11 @@ class AuthTest {
     fun `token survives a restart and a lost key signs out cleanly`() {
         val prefs = MemoryPrefs()
         TokenStore(prefs, XorCipher(), CodesphereLogger.Silent).set(token)
-        assertEquals(token, TokenStore(prefs, XorCipher(), CodesphereLogger.Silent).current())
+        assertEquals(token, TokenStore(prefs, XorCipher(), CodesphereLogger.Silent).currentLoaded())
 
         prefs.map["token"] = "k1:zz"
         val broken = TokenStore(prefs, XorCipher(), CodesphereLogger.Silent)
-        assertNull(broken.current())
+        assertNull(broken.currentLoaded())
         assertNull(prefs.map["token"])
     }
 
@@ -289,7 +288,7 @@ class AuthTest {
         val prefs = MemoryPrefs()
         TokenStore(prefs, XorCipher(broken = true), CodesphereLogger.Silent).set(token)
         assertTrue(prefs.map["token"]!!.startsWith("p1:"))
-        assertEquals(token, TokenStore(prefs, XorCipher(), CodesphereLogger.Silent).current())
+        assertEquals(token, TokenStore(prefs, XorCipher(), CodesphereLogger.Silent).currentLoaded())
     }
 
     @Test

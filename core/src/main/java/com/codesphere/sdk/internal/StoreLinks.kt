@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 internal class StoreLinks(
     client: OkHttpClient,
     private val logger: CodesphereLogger,
-    private val appLinks: LinkOpener = DeepLinks(null, logger),
+    private val appLinks: LinkOpener,
 ) {
     private val http = client.newBuilder()
         .followRedirects(false)
@@ -61,19 +61,12 @@ internal class StoreLinks(
     internal fun openTarget(context: Context, url: String): Boolean {
         storePackage(url)?.let { return openStore(context, it) }
         val activity = context.findActivity()
-        if (activity != null) return appLinks.open(activity, url)
         val opened = when (kind(url)) {
-            Kind.EXTERNAL -> inApp(context, url) || view(context, url)
-            Kind.IN_APP -> inApp(context, url)
-            Kind.ROUTE -> false
+            Kind.EXTERNAL -> activity?.let { appLinks.open(it, url) } == true || view(context, url)
+            Kind.IN_APP, Kind.ROUTE -> activity?.let { appLinks.open(it, url) } == true
         }
         if (!opened) logger.log(CodesphereLogger.Level.WARN, "nothing opens the promotion link: $url", null)
         return opened
-    }
-
-    private fun inApp(context: Context, url: String): Boolean {
-        val uri = runCatching { url.toUri() }.getOrNull() ?: return false
-        return start(context, Intent(Intent.ACTION_VIEW, uri).setPackage(context.packageName))
     }
 
     fun openStore(context: Context, packageName: String): Boolean {

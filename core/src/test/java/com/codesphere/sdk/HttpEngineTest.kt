@@ -1,5 +1,6 @@
 package com.codesphere.sdk
 
+import com.codesphere.sdk.api.ApiError
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.api.ErrorCode
 import com.codesphere.sdk.api.HttpMethod
@@ -50,7 +51,7 @@ class HttpEngineTest {
         clock = ServerClock(),
         logger = CodesphereLogger.Silent,
         sleep = { sleeps += it },
-        isArchived = { archived },
+        refuse = { if (archived) ApiError.local(ErrorCode.APP_ARCHIVED, "retired", 410) else null },
         onArchived = { archived = true },
         onAuthRequired = { authRequiredCalls++ },
     )
@@ -93,11 +94,39 @@ class HttpEngineTest {
     }
 
     @Test
-    fun `unknown code falls back to status class`() = runTest {
+    fun `unknown code keeps its raw code and status`() = runTest {
         server.enqueue(json(409, """{"error":{"code":"book_locked","message":"x"},$meta}"""))
         val error = (engine.execute(HttpMethod.GET, "x", JsonObject.serializer()) as ApiResult.Err).error
         assertEquals(ErrorCode.UNKNOWN, error.code)
         assertEquals("book_locked", error.rawCode)
+        assertEquals(409, error.status)
+    }
+
+    @Test
+    fun `an unknown 401 code never signs out, only auth_required does`() = runTest {
+        server.enqueue(json(401, """{"error":{"code":"token_rotated","message":"x"},$meta}"""))
+        val error = (engine.execute(HttpMethod.GET, "me", JsonObject.serializer()) as ApiResult.Err).error
+        assertEquals(ErrorCode.UNKNOWN, error.code)
+        assertEquals(401, error.status)
+        assertEquals(0, authRequiredCalls)
+    }
+
+    @Test
+    fun `an unknown 5xx code is still retried`() = runTest {
+        server.enqueue(json(502, """{"error":{"code":"upstream_down","message":"x"},$meta}"""))
+        server.enqueue(json(200, """{"data":{},$meta}"""))
+        val result = engine.execute(HttpMethod.GET, "x", JsonObject.serializer(), retry = RetryPolicy(maxAttempts = 2))
+        assertTrue(result is ApiResult.Ok)
+        assertEquals(1, sleeps.size)
+    }
+
+    @Test
+    fun `503 waits Retry-After with jitter, even for a POST`() = runTest {
+        server.enqueue(json(503, """{"error":{"code":"service_unavailable","message":"x"},$meta}""", "Retry-After" to "4"))
+        server.enqueue(json(200, """{"data":{},$meta}"""))
+        val result = engine.execute(HttpMethod.POST, "x", JsonObject.serializer(), retry = RetryPolicy(maxAttempts = 2))
+        assertTrue(result is ApiResult.Ok)
+        assertTrue(sleeps.single() in 4_000L..5_050L)
     }
 
     @Test
@@ -123,7 +152,7 @@ class HttpEngineTest {
         val result = engine.execute(HttpMethod.GET, "x", JsonObject.serializer(), retry = RetryPolicy(maxAttempts = 2))
 
         assertTrue(result is ApiResult.Ok)
-        assertEquals(listOf(3_000L), sleeps)
+        assertTrue(sleeps.single() in 3_000L..3_850L)
     }
 
     @Test
@@ -148,7 +177,7 @@ class HttpEngineTest {
         server.enqueue(MockResponse.Builder().code(404).body("<html>Not found</html>").build())
         val error = (engine.execute(HttpMethod.GET, "x", JsonObject.serializer()) as ApiResult.Err).error
         assertEquals(ErrorCode.INVALID_RESPONSE, error.code)
-        assertFalse(error.code.isRetryable)
+        assertFalse(error.isRetryable)
     }
 
     @Test

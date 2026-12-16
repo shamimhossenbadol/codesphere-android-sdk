@@ -51,6 +51,7 @@ internal fun AccountDemo() {
                 serverErrors = result.error.profileErrors
                 "Failed: ${result.error.rawCode} ${result.error.details}"
             }
+            else -> "Unexpected result: $result"
         }
     }
 
@@ -64,6 +65,7 @@ internal fun AccountDemo() {
                     status = when (val r = Codesphere.auth.logOut()) {
                         is ApiResult.Ok -> "Signed out"
                         is ApiResult.Err -> "Signed out here (server: ${r.error.rawCode})"
+                        else -> "Signed out"
                     }
                 }
             }) { Text("Log out") }

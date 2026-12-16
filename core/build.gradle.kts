@@ -1,9 +1,14 @@
+import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.serialization)
-    `maven-publish`
+    alias(libs.plugins.maven.publish)
 }
 
 android {
@@ -16,6 +21,7 @@ android {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
         buildConfigField("String", "SDK_VERSION", "\"$version\"")
+        aarMetadata { minCompileSdk = 35 }
     }
     buildFeatures { buildConfig = true }
     compileOptions {
@@ -26,23 +32,29 @@ android {
     lint {
         warningsAsErrors = true
         abortOnError = true
-    }
-    publishing {
-        singleVariant("release") { withSourcesJar() }
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
 }
 
+@OptIn(ExperimentalAbiValidation::class)
 kotlin {
     explicitApi()
-    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    abiValidation {
+        referenceDumpDir.set(layout.projectDirectory.dir("api"))
+        filters { exclude { annotatedWith.add("com.codesphere.sdk.InternalCodesphereApi") } }
+    }
+    coreLibrariesVersion = "2.2.0"
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        apiVersion.set(KotlinVersion.KOTLIN_2_2)
+        languageVersion.set(KotlinVersion.KOTLIN_2_2)
+    }
 }
 
 dependencies {
     api(libs.kotlinx.coroutines.android)
     api(libs.kotlinx.serialization.json)
     api(libs.okhttp)
-    api(libs.firebase.messaging)
-    api(libs.androidx.activity)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.process)
 
@@ -51,11 +63,8 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
 }
 
-publishing {
-    publications {
-        register<MavenPublication>("release") {
-            artifactId = "core"
-            afterEvaluate { from(components["release"]) }
-        }
-    }
+mavenPublishing {
+    configure(AndroidSingleVariantLibrary(JavadocJar.Empty(), SourcesJar.Sources(), "release"))
+    publishToMavenCentral()
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
 }

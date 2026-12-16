@@ -28,6 +28,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +92,9 @@ private fun Home(onDemo: (UpdatePolicy) -> Unit) {
                 val update by Codesphere.update.collectAsStateWithLifecycle()
                 InfoCard("Launch", describe(launch))
                 InfoCard("Update policy", update.toString())
-                InfoCard("Install id", Codesphere.installId)
+                var installId by remember { mutableStateOf("…") }
+                LaunchedEffect(Unit) { installId = Codesphere.installId() }
+                InfoCard("Install id", installId)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { Codesphere.refresh() }) { Text("Refresh launch") }
                     OutlinedButton(onClick = {
@@ -99,6 +102,7 @@ private fun Home(onDemo: (UpdatePolicy) -> Unit) {
                             apiResult = when (val r = Codesphere.api.get<JsonElement>("notifications")) {
                                 is ApiResult.Ok -> r.data.toString().take(400)
                                 is ApiResult.Err -> r.error.toString()
+                                else -> "Unexpected result"
                             }
                         }
                     }) { Text("GET /notifications") }
@@ -126,8 +130,8 @@ private fun Home(onDemo: (UpdatePolicy) -> Unit) {
 
             Text("Preview the update UI", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { onDemo(UpdatePolicy.Soft(latestVersion = 999, storeUrl = null)) }) { Text("Soft update") }
-                OutlinedButton(onClick = { onDemo(UpdatePolicy.Force(latestVersion = 999, storeUrl = null)) }) { Text("Force update") }
+                Button(onClick = { onDemo(UpdatePolicy.preview(force = false, latestVersion = 999)) }) { Text("Soft update") }
+                OutlinedButton(onClick = { onDemo(UpdatePolicy.preview(force = true, latestVersion = 999)) }) { Text("Force update") }
             }
         }
     }
@@ -141,12 +145,12 @@ private fun describe(state: LaunchState): String = when (state) {
         state.lastError?.let { append("\nlast error: ").append(it.rawCode) }
         val p = state.payload
         append("\ndevice: ").append(p.device?.id).append(if (p.device?.isNew == true) " (new)" else "")
-        append("\nauth: ").append(p.config.auth.mode).append(" / session ").append(p.config.auth.session)
-        append("\ntopics: ").append(p.config.topics.joinToString())
+        append("\nauth: ").append(p.auth.mode).append(" / session ").append(p.auth.session)
         append("\nunread: ").append(p.notificationsUnread)
         append("\npromotion: ").append(p.promotion?.title ?: "none")
-        append("\nmore apps: ").append(p.moreApps?.items?.size ?: 0)
+        append("\nmore apps: ").append(p.moreApps.size)
     }
+    else -> state.toString()
 }
 
 @Composable

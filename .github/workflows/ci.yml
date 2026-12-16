@@ -20,11 +20,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Tests, lint, release build, publish
-        run: >
-          ./gradlew --no-configuration-cache
-          :core:testDebugUnitTest :core:lintRelease :ui:lintRelease
-          :sample:assembleRelease :core:publishToMavenLocal :ui:publishToMavenLocal
+      - name: Tests, lint, ABI check, release build
+        run: ./gradlew test lint checkKotlinAbi :sample:assembleRelease publishToMavenLocal
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

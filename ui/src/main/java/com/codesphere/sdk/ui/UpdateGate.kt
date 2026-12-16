@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.launch.UpdatePolicy
-import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 public fun UpdateGate(
@@ -34,10 +33,7 @@ public fun UpdateGate(
     snoozeHours: Int = 72,
     content: @Composable () -> Unit,
 ) {
-    val flow = remember {
-        if (Codesphere.isInitialized) Codesphere.update else MutableStateFlow<UpdatePolicy>(UpdatePolicy.None)
-    }
-    val policy by flow.collectAsStateWithLifecycle()
+    val policy by Codesphere.update.collectAsStateWithLifecycle()
     UpdateGate(policy = policy, modifier = modifier, texts = texts, snoozeHours = snoozeHours, content = content)
 }
 
@@ -97,17 +93,26 @@ public fun rememberStoreOpener(): (String?) -> Unit {
     return remember(context) { { url -> openStore(context, url) } }
 }
 
-internal fun openStore(context: Context, storeUrl: String?) {
-    val pkg = context.packageName
-    val playWeb = "https://play.google.com/store/apps/details?id=$pkg"
-    val url = storeUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") || it.startsWith("market://") }
-    val isPlay = url == null || url.contains("play.google.com/store/apps/details")
-    val attempts = buildList {
+internal class StoreTarget(val uri: String, val packageName: String?)
+
+internal fun storeTargets(storeUrl: String?, appPackage: String): List<StoreTarget> {
+    val url = storeUrl?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") || it.startsWith("market://") }
+    val isPlay = url == null || url.contains("play.google.com/store/apps/details") || url.startsWith("market://")
+    return buildList {
         if (isPlay) {
-            val id = url?.toUri()?.getQueryParameter("id") ?: pkg
-            add(Intent(Intent.ACTION_VIEW, "market://details?id=$id".toUri()).setPackage("com.android.vending"))
+            val id = url?.let { PLAY_ID.find(it)?.groupValues?.get(1) } ?: appPackage
+            add(StoreTarget("market://details?id=$id", PLAY_STORE))
         }
-        add(Intent(Intent.ACTION_VIEW, (url ?: playWeb).toUri()))
+        add(StoreTarget(url ?: "https://play.google.com/store/apps/details?id=$appPackage", null))
+    }
+}
+
+private val PLAY_ID = Regex("[?&]id=([A-Za-z0-9_.]+)")
+private const val PLAY_STORE = "com.android.vending"
+
+internal fun openStore(context: Context, storeUrl: String?) {
+    val attempts = storeTargets(storeUrl, context.packageName).map { target ->
+        Intent(Intent.ACTION_VIEW, target.uri.toUri()).apply { target.packageName?.let(::setPackage) }
     }
     for (intent in attempts) {
         try {

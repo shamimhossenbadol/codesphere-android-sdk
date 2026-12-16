@@ -1,10 +1,12 @@
-package com.codesphere.sdk.push
+package com.codesphere.sdk.notifications
 
 import android.app.Activity
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.api.HttpMethod
 import com.codesphere.sdk.api.RetryPolicy
 import com.codesphere.sdk.internal.AnalyticsQueue
+import com.codesphere.sdk.internal.CodesphereJson
+import com.codesphere.sdk.internal.Engagement
 import com.codesphere.sdk.internal.HttpEngine
 import com.codesphere.sdk.internal.LinkOpener
 import com.codesphere.sdk.launch.LaunchPayload
@@ -50,19 +52,23 @@ public class CodesphereNotifications internal constructor(
 
     public suspend fun page(before: Long? = null): ApiResult<NotificationPage> {
         val result = engine.execute(
-            HttpMethod.GET, "notifications", NotificationPage.serializer(),
+            HttpMethod.GET, "notifications", WireNotificationPage.serializer(),
             query = mapOf("before" to before), retry = retry,
         )
-        if (result !is ApiResult.Ok) return result
+        if (result !is ApiResult.Ok) return result as ApiResult.Err
+        val items = result.data.decodeItems { element ->
+            runCatching { CodesphereJson.decodeFromJsonElement(WireNotificationItem.serializer(), element) }.getOrNull()
+        }
         synchronized(lock) {
-            result.data.items.forEach { if (it.read) serverRead += it.id else serverRead -= it.id }
+            items.forEach { if (it.read) serverRead += it.id else serverRead -= it.id }
             baseline = result.data.unread
         }
         val count = recompute()
         val local = queue.unconfirmedEngagement()
-        val page = result.data.copy(
-            items = result.data.items.map { if (!it.read && isLocallyRead(it.id, local)) it.copy(read = true) else it },
+        val page = NotificationPage(
+            items = items.map { if (!it.read && isLocallyRead(it.id, local)) it.asRead() else it },
             unread = count,
+            nextBefore = result.data.nextBefore,
         )
         return ApiResult.Ok(page, result.meta)
     }
@@ -97,8 +103,7 @@ public class CodesphereNotifications internal constructor(
         recompute()
     }
 
-    private fun isLocallyRead(id: Long, local: com.codesphere.sdk.internal.Engagement) =
-        local.readAll || id in local.read || id in local.opened
+    private fun isLocallyRead(id: Long, local: Engagement) = local.readAll || id in local.read || id in local.opened
 
     private fun recompute(): Int {
         val local = queue.unconfirmedEngagement()

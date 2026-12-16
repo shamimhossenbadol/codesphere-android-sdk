@@ -1,4 +1,4 @@
-package com.codesphere.sdk.internal
+package com.codesphere.sdk.push
 
 import android.Manifest
 import android.app.PendingIntent
@@ -13,8 +13,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.codesphere.sdk.CodesphereLogger
-import com.codesphere.sdk.R
-import com.codesphere.sdk.push.PushConfig
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -32,6 +30,7 @@ internal class NotificationPoster(
     private val config: PushConfig,
     client: OkHttpClient,
     private val logger: CodesphereLogger,
+    private val secret: () -> String,
 ) {
     private val app = context.applicationContext
     private val images = client.newBuilder().callTimeout(IMAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
@@ -51,6 +50,7 @@ internal class NotificationPoster(
         val tap = Intent(app, PushOpenActivity::class.java).apply {
             putExtra(PushOpen.EXTRA_ID, content.open.notificationId.toString())
             putExtra(PushOpen.EXTRA_MESSAGE_ID, content.open.key)
+            putExtra(PushOpen.EXTRA_SECRET, secret())
             content.open.deepLink?.let { putExtra(PushOpen.EXTRA_LINK, it) }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         }

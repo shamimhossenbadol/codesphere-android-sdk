@@ -1,4 +1,4 @@
-package com.codesphere.sdk.internal
+package com.codesphere.sdk.push
 
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
@@ -13,12 +13,11 @@ import kotlin.coroutines.resumeWithException
 
 internal class FirebasePlatform(
     context: Context,
-    enabledInConfig: Boolean,
     private val logger: CodesphereLogger,
 ) : PushPlatform {
     private val app = context.applicationContext
 
-    override val available: Boolean = enabledInConfig && run {
+    override val available: Boolean = run {
         val ready = runCatching { FirebaseApp.getApps(app).isNotEmpty() }.getOrDefault(false)
         if (!ready) {
             logger.log(

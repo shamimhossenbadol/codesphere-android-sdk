@@ -22,4 +22,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "codesphere-android-sdk"
-include(":core", ":ui", ":sample")
+include(":core", ":push", ":ui", ":sample")

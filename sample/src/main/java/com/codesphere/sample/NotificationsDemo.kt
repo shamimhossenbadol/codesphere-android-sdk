@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,7 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.api.ApiResult
-import com.codesphere.sdk.push.NotificationItem
+import com.codesphere.sdk.notifications.NotificationItem
+import com.codesphere.sdk.push.push
 import com.codesphere.sdk.ui.CodesphereDialog
 import com.codesphere.sdk.ui.NotificationList
 import androidx.compose.foundation.layout.height
@@ -40,6 +42,7 @@ internal fun NotificationsDemo() {
     val enabled by Codesphere.push.notificationsEnabled.collectAsStateWithLifecycle()
     val token by Codesphere.push.token.collectAsStateWithLifecycle()
     val items = remember { mutableStateListOf<NotificationItem>() }
+    val readHere = remember { mutableStateMapOf<Long, Boolean>() }
     var nextBefore by remember { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf("") }
     var showList by remember { mutableStateOf(false) }
@@ -58,6 +61,7 @@ internal fun NotificationsDemo() {
                     status = if (items.isEmpty()) "No notifications yet" else ""
                 }
                 is ApiResult.Err -> status = "Failed: ${r.error.rawCode}"
+                else -> Unit
             }
         }
     }
@@ -80,23 +84,23 @@ internal fun NotificationsDemo() {
             OutlinedButton(onClick = { showList = true }) { Text("Ready-made list") }
             OutlinedButton(onClick = {
                 Codesphere.notifications.markAllRead()
-                items.replaceAll { it.copy(read = true) }
+                items.forEach { readHere[it.id] = true }
             }) { Text("Mark all read") }
         }
-        items.forEachIndexed { index, item ->
+        items.forEach { item ->
             Column(
                 Modifier
                     .fillMaxWidth()
                     .clickable {
                         activity?.let { Codesphere.notifications.open(it, item) } ?: Codesphere.notifications.markRead(item.id)
-                        items[index] = item.copy(read = true)
+                        readHere[item.id] = true
                     }
                     .padding(vertical = 6.dp),
             ) {
                 Text(
                     item.title,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (item.read) FontWeight.Normal else FontWeight.SemiBold,
+                    fontWeight = if (item.read || readHere[item.id] == true) FontWeight.Normal else FontWeight.SemiBold,
                 )
                 if (item.body.isNotEmpty()) Text(item.body, style = MaterialTheme.typography.bodySmall)
             }

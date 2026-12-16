@@ -19,6 +19,7 @@ public class CodespherePromotions internal constructor(
     private val links: StoreLinks,
     launchState: StateFlow<LaunchState>,
     scope: CoroutineScope,
+    private val sdkVersion: String,
 ) {
     private val lock = Any()
     private var offered: Promotion? = null
@@ -38,7 +39,8 @@ public class CodespherePromotions internal constructor(
                 synchronized(lock) {
                     if (ready.payload === lastPayload) return@collect
                     lastPayload = ready.payload
-                    offered = ready.payload.promotion?.takeUnless { it.id in dismissedIds() }
+                    val allowed = ready.payload.sdk.features(sdkVersion).promotions
+                    offered = ready.payload.promotion?.takeUnless { !allowed || it.id in dismissedIds() }
                     shownThisLaunch = false
                     handled = false
                     _current.value = offered

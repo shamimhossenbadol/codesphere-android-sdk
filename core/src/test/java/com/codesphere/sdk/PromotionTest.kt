@@ -75,12 +75,11 @@ class PromotionTest {
             call = { error("no bootstrap here") },
             requestBody = { JsonObject(emptyMap()) },
             payloadStore = MemoryStore(cached),
-            prefs = prefs,
-            currentVersion = 1,
+            currentVersion = { 1 },
             logger = CodesphereLogger.Silent,
         )
-        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent)
-        val promotions = CodespherePromotions(queue, prefs, links, launch.state, scope.backgroundScope)
+        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent, { _, _ -> false })
+        val promotions = CodespherePromotions(queue, prefs, links, launch.state, scope.backgroundScope, "0.2.0")
         val moreApps = CodesphereMoreApps(links, launch.state, scope.backgroundScope)
 
         suspend fun fresh(json: String) = launch.accept(Json.parseToJsonElement(json).jsonObject)
@@ -151,7 +150,7 @@ class PromotionTest {
                 .addHeader("Location", "https://play.google.com/store/apps/details?id=com.codesphere.islamicpdf").build(),
         )
         server.enqueue(MockResponse.Builder().code(404).build())
-        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent)
+        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent, { _, _ -> false })
 
         val target = links.resolve(server.url("/api/v1/d/2/c?from=1").toString())
         assertEquals("/api/v1/d/2/c", server.takeRequest().url.encodedPath)
@@ -170,7 +169,7 @@ class PromotionTest {
         server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/library/42?tab=new").build())
         server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "myapp://screen/7").build())
         server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "https://example.com/offer?a=1").build())
-        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent)
+        val links = StoreLinks(OkHttpClient(), CodesphereLogger.Silent, { _, _ -> false })
 
         assertEquals(StoreLinks.Resolved.Target("/library/42?tab=new"), links.resolve(server.url("/api/v1/p/1/c").toString()))
         assertEquals(StoreLinks.Resolved.Target("myapp://screen/7"), links.resolve(server.url("/api/v1/p/2/c").toString()))

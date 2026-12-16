@@ -1,12 +1,18 @@
 package com.codesphere.sdk.internal
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import com.codesphere.sdk.CodesphereLogger
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -36,7 +42,7 @@ internal class KeystoreCipher(private val alias: String = "codesphere_token_v1")
     }
 
     override fun decrypt(data: ByteArray): ByteArray {
-        require(data.size > IV_BYTES) { "ciphertext too short" }
+        if (data.size <= IV_BYTES) throw CorruptTokenException("ciphertext too short")
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, IV_BYTES))
         }
@@ -50,10 +56,13 @@ internal class KeystoreCipher(private val alias: String = "codesphere_token_v1")
     }
 }
 
+internal class CorruptTokenException(message: String) : Exception(message)
+
 internal class TokenStore(
     private val prefs: KeyValueStore,
     private val cipher: SecretCipher?,
     private val logger: CodesphereLogger,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val state = MutableStateFlow<String?>(null)
     private val lock = Any()
@@ -61,33 +70,54 @@ internal class TokenStore(
     @Volatile
     private var loaded = false
 
-    val flow: StateFlow<String?>
-        get() {
-            ensureLoaded()
-            return state.asStateFlow()
-        }
+    val flow: StateFlow<String?> = state.asStateFlow()
 
-    fun current(): String? {
-        ensureLoaded()
+    fun current(): String? = state.value
+
+    fun currentLoaded(): String? {
+        load()
         return state.value
     }
 
+    suspend fun ensureLoaded() {
+        if (!loaded) withContext(io) { load() }
+    }
+
+    suspend fun update(token: String?) {
+        withContext(io) { set(token) }
+    }
+
     fun set(token: String?): Unit = synchronized(lock) {
-        loaded = true
         if (token != null && !TOKEN.matches(token)) {
             logger.log(CodesphereLogger.Level.WARN, "ignored a token in an unknown format", null)
             return
         }
+        loaded = true
         state.value = token
         prefs.putString(KEY, token?.let(::seal))
     }
 
-    fun ensureLoaded() {
+    fun load() {
         if (loaded) return
         synchronized(lock) {
             if (loaded) return
-            state.value = prefs.getString(KEY)?.let(::open)
-            loaded = true
+            val stored = prefs.getString(KEY)
+            if (stored == null) {
+                loaded = true
+                return
+            }
+            when (val opened = open(stored)) {
+                is Opened.Token -> {
+                    state.value = opened.value
+                    loaded = true
+                }
+                Opened.Corrupt -> {
+                    prefs.putString(KEY, null)
+                    state.value = null
+                    loaded = true
+                }
+                Opened.TryLater -> state.value = null
+            }
         }
     }
 
@@ -102,23 +132,39 @@ internal class TokenStore(
         return "p1:$token"
     }
 
-    private fun open(stored: String): String? {
+    private sealed interface Opened {
+        class Token(val value: String) : Opened
+        data object Corrupt : Opened
+        data object TryLater : Opened
+    }
+
+    private fun open(stored: String): Opened {
         val token = when {
-            stored.startsWith("k1:") -> try {
-                cipher?.decrypt(Hex.decode(stored.removePrefix("k1:")))?.let { String(it) }
-            } catch (e: Exception) {
-                logger.log(CodesphereLogger.Level.WARN, "saved token could not be decrypted: signed out", e)
-                null
+            stored.startsWith("k1:") -> {
+                val sealed = Hex.decodeOrNull(stored.removePrefix("k1:")) ?: return Opened.Corrupt
+                val cipher = cipher ?: return Opened.TryLater
+                try {
+                    String(cipher.decrypt(sealed))
+                } catch (e: Exception) {
+                    return if (isPermanent(e)) {
+                        logger.log(CodesphereLogger.Level.WARN, "saved token can never be decrypted: signed out", e)
+                        Opened.Corrupt
+                    } else {
+                        logger.log(CodesphereLogger.Level.WARN, "Keystore busy: token kept, trying again on the next call", e)
+                        Opened.TryLater
+                    }
+                }
             }
             stored.startsWith("p1:") -> stored.removePrefix("p1:")
-            else -> null
+            else -> return Opened.Corrupt
         }
-        if (token == null || !TOKEN.matches(token)) {
-            prefs.putString(KEY, null)
-            return null
-        }
-        return token
+        return if (TOKEN.matches(token)) Opened.Token(token) else Opened.Corrupt
     }
+
+    private fun isPermanent(e: Throwable): Boolean = e is KeyPermanentlyInvalidatedException ||
+        e is AEADBadTagException ||
+        e is UnrecoverableKeyException ||
+        e is CorruptTokenException
 
     companion object {
         val TOKEN: Regex = Regex("^cs1_[A-Za-z0-9_-]{43}$")
@@ -136,10 +182,13 @@ internal object Hex {
         }
     }
 
-    fun decode(text: String): ByteArray {
-        require(text.length % 2 == 0) { "odd length" }
+    fun decodeOrNull(text: String): ByteArray? {
+        if (text.length % 2 != 0) return null
         return ByteArray(text.length / 2) { i ->
-            ((Character.digit(text[2 * i], 16) shl 4) or Character.digit(text[2 * i + 1], 16)).toByte()
+            val hi = Character.digit(text[2 * i], 16)
+            val lo = Character.digit(text[2 * i + 1], 16)
+            if (hi < 0 || lo < 0) return null
+            ((hi shl 4) or lo).toByte()
         }
     }
 }

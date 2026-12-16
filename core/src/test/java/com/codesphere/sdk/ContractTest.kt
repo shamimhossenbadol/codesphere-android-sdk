@@ -6,12 +6,13 @@ import com.codesphere.sdk.internal.CodesphereJson
 import com.codesphere.sdk.internal.Iso8601
 import com.codesphere.sdk.launch.AuthMode
 import com.codesphere.sdk.launch.FieldType
-import com.codesphere.sdk.launch.LaunchPayload
 import com.codesphere.sdk.launch.SessionState
-import com.codesphere.sdk.launch.UpdateStatus
+import com.codesphere.sdk.internal.LaunchDecoder
+import com.codesphere.sdk.internal.UpdateStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.serialization.json.jsonObject
 import kotlin.random.Random
 
 class ContractTest {
@@ -30,28 +31,28 @@ class ContractTest {
          "more_apps":{"version":"kyta80","items":[{"id":2,"name":"Islamic PDF","package_name":"com.x","icon_url":"https://i","installed":false,"store_url":"https://s"}]},
          "received":{"events":1,"sessions":1,"dropped":0,"duplicate":false}}
         """
-        val p = CodesphereJson.decodeFromString(LaunchPayload.serializer(), json)
+        val p = LaunchDecoder(CodesphereLogger.Silent).decode(CodesphereJson.parseToJsonElement(json).jsonObject)
         assertEquals(812L, p.device!!.id)
         assertEquals("Rahim", p.user!!.profile["name"].toString().trim('"'))
-        assertEquals(UpdateStatus.SOFT, p.config.update.status)
-        assertEquals(AuthMode.OPTIONAL, p.config.auth.mode)
-        assertEquals(FieldType.CHOICE, p.config.auth.signupFields[1].type)
-        assertEquals(60.0, p.config.auth.signupFields[0].max)
-        assertEquals(SessionState.VALID, p.config.auth.session)
+        assertEquals(UpdateStatus.SOFT, p.update.status)
+        assertEquals(AuthMode.OPTIONAL, p.auth.mode)
+        assertEquals(FieldType.CHOICE, p.auth.signupFields[1].type)
+        assertEquals(60.0, p.auth.signupFields[0].max)
+        assertEquals(SessionState.VALID, p.auth.session)
         assertEquals("Install", p.promotion!!.ctaText)
-        assertEquals("com.x", p.moreApps!!.items!!.single().packageName)
+        assertEquals("com.x", p.moreApps.single().packageName)
     }
 
     @Test
     fun `unknown fields and enum values fall back to safe defaults`() {
         val json = """{"config":{"update":{"status":"mandatory_v2"},"auth":{"mode":"passkeys","session":"weird",
             "signup_fields":[{"key":"photo","type":"image"}]},"new_block":{"a":1}},"brand_new":true}"""
-        val p = CodesphereJson.decodeFromString(LaunchPayload.serializer(), json)
-        assertEquals(UpdateStatus.NONE, p.config.update.status)
-        assertEquals(AuthMode.NONE, p.config.auth.mode)
-        assertEquals(SessionState.NONE, p.config.auth.session)
-        assertEquals(FieldType.TEXT, p.config.auth.signupFields.single().type)
-        assertEquals("photo", p.config.auth.signupFields.single().label)
+        val p = LaunchDecoder(CodesphereLogger.Silent).decode(CodesphereJson.parseToJsonElement(json).jsonObject)
+        assertEquals(UpdateStatus.NONE, p.update.status)
+        assertEquals(AuthMode.NONE, p.auth.mode)
+        assertEquals(SessionState.NONE, p.auth.session)
+        assertEquals(FieldType.TEXT, p.auth.signupFields.single().type)
+        assertEquals("photo", p.auth.signupFields.single().label)
     }
 
     @Test
@@ -62,16 +63,17 @@ class ContractTest {
             "not_found" to 404, "method_not_allowed" to 405, "conflict" to 409, "payload_too_large" to 413,
             "rate_limited" to 429, "server_error" to 500, "service_unavailable" to 503,
         )
-        table.forEach { (code, status) -> assertEquals(code, ErrorCode.from(code, status).wire) }
-        assertEquals(ErrorCode.SERVER_ERROR, ErrorCode.from("db_down", 502))
-        assertEquals(ErrorCode.SERVICE_UNAVAILABLE, ErrorCode.from(null, 503))
-        assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("new_thing", 418))
-        assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("network", 400))
+        table.keys.forEach { code -> assertEquals(code, ErrorCode.from(code).wire) }
+        assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("db_down"))
+        assertEquals(ErrorCode.UNKNOWN, ErrorCode.from(null))
+        assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("token_revoked"))
+        assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("network"))
+        assertEquals(ErrorCode.UNKNOWN, ErrorCode.from("not_initialized"))
     }
 
     @Test
     fun `backoff doubles from 2 s, has jitter and caps at 5 min`() {
-        val policy = RetryPolicy(maxAttempts = 50, random = Random(1))
+        val policy = RetryPolicy(maxAttempts = 50).apply { random = Random(1) }
         for (attempt in 0..20) {
             val ceiling = minOf(300_000L, 2_000L shl attempt)
             val d = policy.delayFor(attempt)
