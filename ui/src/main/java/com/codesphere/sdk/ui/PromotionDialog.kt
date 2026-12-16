@@ -67,7 +67,7 @@ public fun PromotionDialog(texts: PromotionTexts = PromotionTexts()) {
         contentPadding = PaddingValues(0.dp),
     ) {
         PromotionContent(
-            promotion = promotion,
+            card = PromoCard(promotion.title, promotion.body, promotion.imageUrl, promotion.ctaText),
             texts = texts,
             enabled = visible,
             onClose = { Codesphere.promotions.close(promotion) },
@@ -77,9 +77,11 @@ public fun PromotionDialog(texts: PromotionTexts = PromotionTexts()) {
     }
 }
 
+private class PromoCard(val title: String, val body: String?, val imageUrl: String?, val ctaText: String?)
+
 @Composable
 private fun PromotionContent(
-    promotion: Promotion,
+    card: PromoCard,
     texts: PromotionTexts,
     enabled: Boolean,
     onClose: () -> Unit,
@@ -87,7 +89,7 @@ private fun PromotionContent(
     onNotNow: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val imageUrl = promotion.imageUrl?.takeIf { it.isNotBlank() }
+    val imageUrl = card.imageUrl?.takeIf { it.isNotBlank() }
     val closeLabel = texts.close ?: stringResource(R.string.cs_promo_close)
     if (imageUrl != null) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clipToBounds()) {
@@ -105,7 +107,7 @@ private fun PromotionContent(
         Spacer(Modifier.height(10.dp))
         Staggered(2) {
             Text(
-                text = promotion.title,
+                text = card.title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
@@ -114,7 +116,7 @@ private fun PromotionContent(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        promotion.body?.takeIf { it.isNotBlank() }?.let { body ->
+        card.body?.takeIf { it.isNotBlank() }?.let { body ->
             Spacer(Modifier.height(6.dp))
             Staggered(3) {
                 Text(
@@ -130,7 +132,7 @@ private fun PromotionContent(
         Spacer(Modifier.height(24.dp))
         Staggered(4) {
             PressButton(
-                text = promotion.ctaText?.takeIf { it.isNotBlank() } ?: texts.open ?: stringResource(R.string.cs_promo_open),
+                text = card.ctaText?.takeIf { it.isNotBlank() } ?: texts.open ?: stringResource(R.string.cs_promo_open),
                 onClick = onOpen,
                 height = 48.dp,
                 enabled = enabled,
@@ -169,8 +171,7 @@ private fun PromotionPreview() {
     MaterialTheme {
         DialogCard(Modifier.padding(20.dp), contentPadding = PaddingValues(0.dp)) {
             PromotionContent(
-                promotion = Promotion(
-                    id = 1,
+                card = PromoCard(
                     title = "Read every book free this week",
                     body = "Thousands of titles, no ads, offline reading.",
                     imageUrl = "https://example.com/cover.png",
@@ -192,7 +193,7 @@ private fun PromotionNoImagePreview() {
     MaterialTheme {
         DialogCard(Modifier.padding(20.dp), contentPadding = PaddingValues(0.dp)) {
             PromotionContent(
-                promotion = Promotion(id = 2, title = "Try the new reader", body = "Night mode and bigger fonts."),
+                card = PromoCard(title = "Try the new reader", body = "Night mode and bigger fonts.", imageUrl = null, ctaText = null),
                 texts = PromotionTexts(),
                 enabled = true,
                 onClose = {},

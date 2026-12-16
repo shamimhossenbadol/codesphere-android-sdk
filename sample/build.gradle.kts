@@ -49,6 +49,10 @@ android {
 
 dependencies {
     implementation(project(":ui"))
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(project(":push"))
+    implementation(platform(libs.sample.compose.bom))
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.sample.activity.compose)
+    implementation(libs.sample.lifecycle.runtime.compose)
+    implementation(libs.sample.firebase.messaging)
 }

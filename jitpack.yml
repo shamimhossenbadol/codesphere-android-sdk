@@ -1,4 +1,0 @@
-jdk:
-  - openjdk21
-install:
-  - ./gradlew :core:publishToMavenLocal :ui:publishToMavenLocal -x test --no-configuration-cache

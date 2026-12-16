@@ -1,127 +1,137 @@
 package com.codesphere.sdk.launch
 
-import com.codesphere.sdk.internal.WireEnumSerializer
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import com.codesphere.sdk.internal.SdkFlags
+import com.codesphere.sdk.internal.UpdateInfo
 import kotlinx.serialization.json.JsonObject
+import java.util.Objects
 
-@Serializable
-public data class LaunchPayload(
-    val device: LaunchDevice? = null,
-    val user: LaunchUser? = null,
-    val config: AppConfig = AppConfig(),
-    val promotion: Promotion? = null,
-    @SerialName("notifications_unread") val notificationsUnread: Int = 0,
-    @SerialName("more_apps") val moreApps: MoreApps? = null,
-    val received: Received? = null,
-)
+public class LaunchPayload internal constructor(
+    public val device: LaunchDevice?,
+    public val user: LaunchUser?,
+    public val auth: AuthConfig,
+    public val promotion: Promotion?,
+    public val notificationsUnread: Int,
+    public val moreApps: List<MoreApp>,
+    internal val update: UpdateInfo,
+    internal val topics: List<String>,
+    internal val sdk: SdkFlags,
+    internal val moreAppsVersion: String?,
+) {
+    override fun equals(other: Any?): Boolean = other is LaunchPayload &&
+        device == other.device && user == other.user && auth == other.auth && promotion == other.promotion &&
+        notificationsUnread == other.notificationsUnread && moreApps == other.moreApps && update == other.update &&
+        topics == other.topics && sdk == other.sdk && moreAppsVersion == other.moreAppsVersion
 
-@Serializable
-public data class LaunchDevice(
-    val id: Long,
-    @SerialName("first_seen_at") val firstSeenAt: String? = null,
-    @SerialName("is_new") val isNew: Boolean = false,
-    @SerialName("is_reinstall") val isReinstall: Boolean = false,
-)
+    override fun hashCode(): Int =
+        Objects.hash(device, user, auth, promotion, notificationsUnread, moreApps, update, topics, sdk, moreAppsVersion)
 
-@Serializable
-public data class LaunchUser(
-    val id: Long,
-    val email: String,
-    val profile: JsonObject = JsonObject(emptyMap()),
-    @SerialName("missing_fields") val missingFields: List<String> = emptyList(),
-)
-
-@Serializable
-public data class AppConfig(
-    val update: UpdateInfo = UpdateInfo(),
-    val topics: List<String> = emptyList(),
-    val auth: AuthConfig = AuthConfig(),
-)
-
-@Serializable
-public data class UpdateInfo(
-    val status: UpdateStatus = UpdateStatus.NONE,
-    @SerialName("latest_version") val latestVersion: Int? = null,
-    @SerialName("store_url") val storeUrl: String? = null,
-)
-
-@Serializable(with = UpdateStatus.Serializer::class)
-public enum class UpdateStatus(internal val wire: String) {
-    NONE("none"), SOFT("soft"), FORCE("force");
-
-    internal object Serializer : WireEnumSerializer<UpdateStatus>("UpdateStatus", entries, { it.wire }, NONE)
+    override fun toString(): String =
+        "LaunchPayload(device=$device, user=$user, auth=$auth, promotion=$promotion, " +
+            "notificationsUnread=$notificationsUnread, moreApps=$moreApps)"
 }
 
-@Serializable
-public data class AuthConfig(
-    val mode: AuthMode = AuthMode.NONE,
-    @SerialName("signup_fields") val signupFields: List<SignupField> = emptyList(),
-    val session: SessionState = SessionState.NONE,
-)
+public class LaunchDevice internal constructor(
+    public val id: Long,
+    public val firstSeenAt: String?,
+    public val isNew: Boolean,
+    public val isReinstall: Boolean,
+) {
+    override fun equals(other: Any?): Boolean = other is LaunchDevice &&
+        id == other.id && firstSeenAt == other.firstSeenAt && isNew == other.isNew && isReinstall == other.isReinstall
 
-@Serializable(with = AuthMode.Serializer::class)
-public enum class AuthMode(internal val wire: String) {
-    NONE("none"), OPTIONAL("optional"), REQUIRED("required");
+    override fun hashCode(): Int = Objects.hash(id, firstSeenAt, isNew, isReinstall)
 
-    internal object Serializer : WireEnumSerializer<AuthMode>("AuthMode", entries, { it.wire }, NONE)
+    override fun toString(): String = "LaunchDevice(id=$id, firstSeenAt=$firstSeenAt, isNew=$isNew, isReinstall=$isReinstall)"
 }
 
-@Serializable(with = SessionState.Serializer::class)
-public enum class SessionState(internal val wire: String) {
-    NONE("none"), VALID("valid"), INVALID("invalid");
+public class LaunchUser internal constructor(
+    public val id: Long,
+    public val email: String,
+    public val profile: JsonObject,
+    public val missingFields: List<String>,
+) {
+    override fun equals(other: Any?): Boolean = other is LaunchUser &&
+        id == other.id && email == other.email && profile == other.profile && missingFields == other.missingFields
 
-    internal object Serializer : WireEnumSerializer<SessionState>("SessionState", entries, { it.wire }, NONE)
+    override fun hashCode(): Int = Objects.hash(id, email, profile, missingFields)
+
+    override fun toString(): String = "LaunchUser(id=$id, email=$email, profile=$profile, missingFields=$missingFields)"
 }
 
-@Serializable
-public data class SignupField(
-    val key: String,
-    val label: String = key,
-    val type: FieldType = FieldType.TEXT,
-    val required: Boolean = false,
-    val min: Double? = null,
-    val max: Double? = null,
-    val options: List<String> = emptyList(),
-)
+public class AuthConfig internal constructor(
+    public val mode: AuthMode,
+    public val signupFields: List<SignupField>,
+    public val session: SessionState,
+) {
+    override fun equals(other: Any?): Boolean = other is AuthConfig &&
+        mode == other.mode && signupFields == other.signupFields && session == other.session
 
-@Serializable(with = FieldType.Serializer::class)
-public enum class FieldType(internal val wire: String) {
-    TEXT("text"), NUMBER("number"), DATE("date"), PHONE("phone"), CHOICE("choice"), BOOLEAN("boolean");
+    override fun hashCode(): Int = Objects.hash(mode, signupFields, session)
 
-    internal object Serializer : WireEnumSerializer<FieldType>("FieldType", entries, { it.wire }, TEXT)
+    override fun toString(): String = "AuthConfig(mode=$mode, signupFields=$signupFields, session=$session)"
+
+    internal companion object {
+        val None: AuthConfig = AuthConfig(AuthMode.NONE, emptyList(), SessionState.NONE)
+    }
 }
 
-@Serializable
-public data class Promotion(
-    val id: Long,
-    val title: String,
-    val body: String? = null,
-    @SerialName("image_url") val imageUrl: String? = null,
-    @SerialName("cta_text") val ctaText: String? = null,
-    @SerialName("cta_url") val ctaUrl: String? = null,
-)
+public enum class AuthMode { NONE, OPTIONAL, REQUIRED }
 
-@Serializable
-public data class MoreApps(
-    val version: String? = null,
-    val items: List<MoreApp>? = null,
-)
+public enum class SessionState { NONE, VALID, INVALID }
 
-@Serializable
-public data class MoreApp(
-    val id: Long,
-    val name: String,
-    @SerialName("package_name") val packageName: String,
-    @SerialName("icon_url") val iconUrl: String? = null,
-    val installed: Boolean = false,
-    @SerialName("store_url") val storeUrl: String? = null,
-)
+public enum class FieldType { TEXT, NUMBER, DATE, PHONE, CHOICE, BOOLEAN }
 
-@Serializable
-public data class Received(
-    val events: Int = 0,
-    val sessions: Int = 0,
-    val dropped: Int = 0,
-    val duplicate: Boolean = false,
-)
+public class SignupField internal constructor(
+    public val key: String,
+    public val label: String = key,
+    public val type: FieldType = FieldType.TEXT,
+    public val required: Boolean = false,
+    public val min: Double? = null,
+    public val max: Double? = null,
+    public val options: List<String> = emptyList(),
+) {
+    override fun equals(other: Any?): Boolean = other is SignupField &&
+        key == other.key && label == other.label && type == other.type && required == other.required &&
+        min == other.min && max == other.max && options == other.options
+
+    override fun hashCode(): Int = Objects.hash(key, label, type, required, min, max, options)
+
+    override fun toString(): String =
+        "SignupField(key=$key, label=$label, type=$type, required=$required, min=$min, max=$max, options=$options)"
+}
+
+public class Promotion internal constructor(
+    public val id: Long,
+    public val title: String,
+    public val body: String?,
+    public val imageUrl: String?,
+    public val ctaText: String?,
+    public val ctaUrl: String?,
+) {
+    override fun equals(other: Any?): Boolean = other is Promotion &&
+        id == other.id && title == other.title && body == other.body && imageUrl == other.imageUrl &&
+        ctaText == other.ctaText && ctaUrl == other.ctaUrl
+
+    override fun hashCode(): Int = Objects.hash(id, title, body, imageUrl, ctaText, ctaUrl)
+
+    override fun toString(): String =
+        "Promotion(id=$id, title=$title, body=$body, imageUrl=$imageUrl, ctaText=$ctaText, ctaUrl=$ctaUrl)"
+}
+
+public class MoreApp internal constructor(
+    public val id: Long,
+    public val name: String,
+    public val packageName: String,
+    public val iconUrl: String?,
+    public val installed: Boolean,
+    public val storeUrl: String?,
+) {
+    override fun equals(other: Any?): Boolean = other is MoreApp &&
+        id == other.id && name == other.name && packageName == other.packageName && iconUrl == other.iconUrl &&
+        installed == other.installed && storeUrl == other.storeUrl
+
+    override fun hashCode(): Int = Objects.hash(id, name, packageName, iconUrl, installed, storeUrl)
+
+    override fun toString(): String =
+        "MoreApp(id=$id, name=$name, packageName=$packageName, iconUrl=$iconUrl, installed=$installed, storeUrl=$storeUrl)"
+}

@@ -11,7 +11,11 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import java.util.concurrent.atomic.AtomicInteger
 
-internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolean) {
+internal class HttpLog(
+    private val logger: CodesphereLogger,
+    val enabled: Boolean,
+    private val bodies: Boolean = enabled,
+) {
     private val ids = AtomicInteger()
 
     fun nextId(): Int = ids.incrementAndGet()
@@ -23,7 +27,7 @@ internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolea
                 append("┌─▶ #").append(id).append(' ').append(method).append(' ').append(url)
                 if (attempt > 1) append(" (attempt ").append(attempt).append(')')
                 headers.forEach { (name, value) -> line("$name: ${maskHeader(name, value)}") }
-                body?.let { appendBody(String(it, Charsets.UTF_8)) }
+                body?.let { appendBody(String(it, Charsets.UTF_8), request = true) }
                 append("\n└─ ").append(size(body?.size ?: 0))
             },
         )
@@ -37,7 +41,7 @@ internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolea
                 append(' ').append(method).append(' ').append(url.encodedPath)
                 append(" · ").append(millis).append(" ms")
                 requestId?.let { append(" · request_id ").append(it) }
-                appendBody(body)
+                appendBody(body, request = false)
                 append("\n└─ ").append(size(body.toByteArray().size))
             },
             if (status in 200..399) CodesphereLogger.Level.DEBUG else CodesphereLogger.Level.WARN,
@@ -69,9 +73,13 @@ internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolea
         append("\n│ ").append(text)
     }
 
-    private fun StringBuilder.appendBody(text: String) {
+    private fun StringBuilder.appendBody(text: String, request: Boolean) {
         if (text.isEmpty()) return
-        val shown = runCatching { PRETTY.encodeToString(JsonElement.serializer(), redact(CodesphereJson.parseToJsonElement(text))) }
+        if (!bodies) {
+            line("(body hidden: the app is not debuggable)")
+            return
+        }
+        val shown = runCatching { PRETTY.encodeToString(JsonElement.serializer(), redact(CodesphereJson.parseToJsonElement(text), request)) }
             .getOrElse { text }
         val cut = if (shown.length > MAX_BODY_CHARS) shown.take(MAX_BODY_CHARS) + "\n… ${shown.length - MAX_BODY_CHARS} more characters" else shown
         cut.lineSequence().forEach { line(it) }
@@ -80,7 +88,8 @@ internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolea
     internal companion object {
         private const val MAX_BODY_CHARS = 12_000
         private val PRETTY = Json { prettyPrint = true; prettyPrintIndent = "  " }
-        private val SECRET_KEYS = setOf("password", "current_password", "new_password", "code")
+        private val SECRET_KEYS = setOf("password", "current_password", "new_password")
+        private val REQUEST_SECRET_KEYS = SECRET_KEYS + "code"
         private val TOKEN_KEYS = setOf("token", "fcm_token")
 
         fun maskHeader(name: String, value: String): String = when (name.lowercase()) {
@@ -92,18 +101,18 @@ internal class HttpLog(private val logger: CodesphereLogger, val enabled: Boolea
         fun maskToken(token: String): String =
             if (token.length <= 12) "•••" else token.take(4) + "••••" + token.takeLast(4)
 
-        fun redact(element: JsonElement): JsonElement = when (element) {
+        fun redact(element: JsonElement, request: Boolean = true): JsonElement = when (element) {
             is JsonObject -> JsonObject(
                 element.mapValues { (key, value) ->
                     val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
                     when {
-                        key in SECRET_KEYS && text != null -> JsonPrimitive("•••")
+                        key in (if (request) REQUEST_SECRET_KEYS else SECRET_KEYS) && text != null -> JsonPrimitive("•••")
                         key in TOKEN_KEYS && text != null -> JsonPrimitive(maskToken(text))
-                        else -> redact(value)
+                        else -> redact(value, request)
                     }
                 },
             )
-            is JsonArray -> JsonArray(element.map(::redact))
+            is JsonArray -> JsonArray(element.map { redact(it, request) })
             else -> element
         }
 

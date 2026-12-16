@@ -15,14 +15,15 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 
-internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
+internal class DeviceInfo(
+    context: Context,
+    private val prefs: KeyValueStore,
+    private val collectDeviceId: Boolean = true,
+) {
     private val app = context.applicationContext
 
-    val versionCode: Int
-    val versionName: String?
-
-    init {
-        val info = runCatching {
+    private val packageInfo by lazy {
+        runCatching {
             if (Build.VERSION.SDK_INT >= 33) {
                 app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
             } else {
@@ -30,8 +31,16 @@ internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
                 app.packageManager.getPackageInfo(app.packageName, 0)
             }
         }.getOrNull()
-        versionCode = info?.let { PackageInfoCompat.getLongVersionCode(it).toInt() } ?: 0
-        versionName = info?.versionName
+    }
+
+    val versionCode: Int by lazy { packageInfo?.let { PackageInfoCompat.getLongVersionCode(it).toInt() } ?: 0 }
+
+    val versionName: String? by lazy { packageInfo?.versionName }
+
+    fun warm() {
+        installId
+        versionCode
+        deviceId
     }
 
     val installId: String by lazy {
@@ -39,7 +48,7 @@ internal class DeviceInfo(context: Context, private val prefs: KeyValueStore) {
             ?: UUID.randomUUID().toString().also { prefs.putString(KEY_INSTALL_ID, it) }
     }
 
-    val deviceId: String? by lazy { readAndroidId()?.takeIf { DEVICE_ID.matches(it) } }
+    val deviceId: String? by lazy { if (!collectDeviceId) null else readAndroidId()?.takeIf { DEVICE_ID.matches(it) } }
 
     @SuppressLint("HardwareIds")
     private fun readAndroidId(): String? =

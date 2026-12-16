@@ -1,5 +1,99 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+Release-readiness pass before the first Maven Central release. Breaking changes; see Migration below.
+
+### Distribution
+
+- Published to Maven Central as `store.codespherestudio:codesphere-core`, `codesphere-push` and
+  `codesphere-ui` (vanniktech maven-publish 0.37.0, in-memory GPG signing, sources jar, full POM).
+  JitPack and `jitpack.yml` are gone. A `Release` workflow publishes on `v*` tags after tests, lint and
+  the ABI check.
+- Push moved to the new `codesphere-push` artifact. `core` has no Firebase dependency and no
+  notification permission.
+- Built with AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, Gradle 9.9.4. Apps need only minSdk 24,
+  compileSdk 35, Kotlin 2.2, AGP 8.6 and Java 17: the SDK compiles with Kotlin language and API version
+  2.2, sets `aarMetadata.minCompileSdk = 35`, and depends on the lowest library versions it needs
+  (the Compose BOM is an `implementation` platform, so it never forces versions on the app).
+
+### Stable public API
+
+- Binary compatibility is checked in CI against the dumps in `core/api`, `push/api` and `ui/api`.
+  This uses the Kotlin Gradle plugin's own ABI validation (`checkKotlinAbi` / `updateKotlinAbi`). The
+  standalone binary-compatibility-validator plugin creates no tasks with AGP's built-in Kotlin, and the
+  KGP version does not yet see AGP's built-in compilation either, so the root build script hands it
+  the release classes. Replace that block once KGP supports built-in Kotlin directly.
+- Public models are plain classes with internal constructors and hand-written `equals`, `hashCode`
+  and `toString` rather than data classes. A data class exposes `copy` and `componentN`, so adding a
+  field would break every app compiled against the old SDK. The Poko compiler plugin would generate the
+  same thing, but its releases follow Kotlin compiler versions, which would tie SDK tool upgrades to
+  a third-party plugin.
+- Wire (JSON) classes are internal. Server enums decode leniently: an unknown error code becomes
+  `ErrorCode.UNKNOWN` (status and raw code kept), an unknown update status becomes `UpdatePolicy.None`,
+  and other unknown values take a safe default.
+- Config objects use builders with a Kotlin DSL (`CodesphereConfig(key) { ... }`, `PushConfig { ... }`),
+  so options can be added without breaking binaries.
+- `InternalCodesphereApi` opt-in marks the bridge between `core` and `push`; apps must not use it.
+
+### Reliability
+
+- No disk or Keystore I/O on the main thread: HTTP runs on `Dispatchers.IO`, state and payload writes
+  are asynchronous and coalesced, the token, install id, analytics switch and queue load in the
+  background and are then served from memory.
+- The SDK never crashes the host: a coroutine exception handler covers its scope, failed writes are
+  logged, every main-thread entry point is guarded. Calls before `init` are no-ops with one warning,
+  suspend calls return `ErrorCode.NOT_INITIALIZED`.
+- `init` is a no-op outside the app's main process.
+- The launch payload decodes each section on its own: a malformed promotion, user or list item is
+  dropped with a log line and the rest of the payload still works.
+- The token is deleted only when the Keystore key is permanently gone or the data is corrupt; a
+  transient Keystore error keeps it and tries again on the next access.
+- Only `auth_required` signs the user out; an unknown 401 code no longer wipes the token.
+- 429 waits `Retry-After` plus jitter, 503 honours `Retry-After`, and an unknown 5xx code is retried.
+- `app_archived` pauses calls for about an hour (± 20 %) and is checked again on the next cold start,
+  instead of a full day saved on disk.
+
+### Remote control and privacy
+
+- Kill switch from the launch answer `config.sdk { min_version, push, analytics, promotions }`. Below
+  `min_version` only launch, update and `Codesphere.api` stay on. The flags persist with the cached
+  payload. Every request still sends `X-Sdk-Version`.
+- `collectDeviceId` and `analyticsEnabledByDefault` switches. README has a Play Data safety table.
+- Debug bodies are hidden when the app is not debuggable. Error `code` values in answers are no longer
+  masked (masking applies to request bodies only).
+
+### Security
+
+- Push opens count only with Firebase's `google.message_id` and `from` extras or the SDK's
+  per-install secret on its own notifications.
+- Deep links use a scheme allowlist (`linkSchemes`; http and https always allowed), start only implicit
+  in-package `VIEW` intents, refuse non-exported targets, and open web links in the browser only with
+  `openWebLinksInBrowser`.
+
+### Migration from 0.1.0
+
+- Coordinates: `com.github.shamimhossenbadol.codesphere-android-sdk:core|ui` →
+  `store.codespherestudio:codesphere-core|codesphere-ui`; add `codesphere-push` for push. Remove the
+  JitPack repository.
+- `CodesphereConfig(apiKey = k, debug = d, push = ...)` → `CodesphereConfig(k) { debug = d }`, then
+  `Codesphere.enablePush(PushConfig { smallIcon = ... })` after `init`.
+- The push service is no longer merged into your manifest: declare `CodespherePushService` or forward
+  from your own service (README, Push).
+- `PushConfig.onOpen` → `CodesphereConfig.onOpenLink`. Custom schemes must be listed in `linkSchemes`;
+  set `openWebLinksInBrowser = true` to keep opening web links in the browser.
+- `Codesphere.push` is an extension in `com.codesphere.sdk.push` (import `com.codesphere.sdk.push.push`).
+- Notifications moved from `com.codesphere.sdk.push` to `com.codesphere.sdk.notifications`.
+- `payload.config.auth` → `payload.auth`; `payload.config.update` and `topics` are internal (use
+  `Codesphere.update`). `payload.moreApps` is now a `List<MoreApp>`.
+- `Codesphere.installId` is now `suspend fun installId()`.
+- Build update previews with `UpdatePolicy.preview(force, latestVersion)`; model constructors are internal.
+- `copy` and `componentN` are gone from models; build new values with your own types.
+- `ErrorCode.wire`, `ErrorCode.isRetryable` and `ErrorCode.from` are internal; use `error.rawCode`.
+  `RetryPolicy` no longer takes a `random` parameter.
+- Add an `else` branch to every `when` over SDK enums and sealed types.
+
+
 ## 0.1.0 (2026-12-09)
 
 First release.

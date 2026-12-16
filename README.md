@@ -3,13 +3,14 @@
 One library every Codesphere app adds in a few lines. It talks to the Codesphere Console so that no app
 rewrites headers, retries, launch handling, update prompts, accounts, push or analytics again.
 
-- **`core`**: no UI. The API client, launch payload, update policy, analytics, accounts, push and
-  the in-app notification list, promotions and more apps.
-- **`ui`** (optional): Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`,
-  with soft spring motion. Each piece can be replaced by your own design.
+| Artifact | What it holds |
+| --- | --- |
+| `store.codespherestudio:codesphere-core` | No UI, no Firebase. API client, launch payload, update policy, analytics, accounts, in-app notification list, promotions and more apps. |
+| `store.codespherestudio:codesphere-push` | Optional. Firebase Cloud Messaging: token sync, topics, notifications, tap reporting, `POST_NOTIFICATIONS`. |
+| `store.codespherestudio:codesphere-ui` | Optional. Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`. |
 
-Latest release: **0.1.0**. See [CHANGELOG.md](CHANGELOG.md).
-The API it wraps is documented in the console repo (`docs/API.md`); the SDK plan is `docs/SDK.md` there.
+Latest release: **0.2.0**. See [CHANGELOG.md](CHANGELOG.md) (0.1.0 apps: read its migration section).
+The API it wraps is documented in the console repo (`docs/API.md`).
 
 ## Install
 
@@ -19,20 +20,39 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io")
     }
 }
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:core:0.1.0")
-    implementation("com.github.shamimhossenbadol.codesphere-android-sdk:ui:0.1.0") // optional
+    implementation("store.codespherestudio:codesphere-core:0.2.0")
+    implementation("store.codespherestudio:codesphere-push:0.2.0") // optional, needs Firebase
+    implementation("store.codespherestudio:codesphere-ui:0.2.0")   // optional
 }
 ```
 
-Use the newest tag from [tags](https://github.com/shamimhossenbadol/codesphere-android-sdk/tags). Gradle stays on the version you write: bump it in each app to update (Android Studio flags newer versions; Dependabot or Renovate can open the pull request for you). Every request carries `X-Sdk-Version`, so the console can see which apps run an old SDK.
+Gradle stays on the version you write: bump it in each app to update (Dependabot or Renovate can open
+the pull request). Every request carries `X-Sdk-Version`, so the console can see which apps run an old SDK.
 
-Requirements: minSdk 24, Java 17, Kotlin 2.x. No core library desugaring needed.
+### Requirements
+
+| | Minimum |
+| --- | --- |
+| `minSdk` | 24 |
+| `compileSdk` | 35 |
+| Kotlin | 2.2 (the SDK is compiled with language and API version 2.2) |
+| Android Gradle Plugin | 8.6 |
+| Java | 17 |
+
+The SDK asks only for the library versions it needs (for example kotlinx-coroutines 1.10, OkHttp 5.1,
+Compose BOM 2025.10, Firebase Messaging 25), so your app can use the same or newer ones. No core
+library desugaring needed.
+
+### Branch with `else`
+
+The SDK adds error codes, enum values and sealed subtypes in minor releases. Unknown server values
+already arrive as `ErrorCode.UNKNOWN` (with the raw code in `error.rawCode`) or as a safe default, so
+always end a `when` over SDK types with an `else` branch. Then a new SDK version never breaks your build.
 
 ## Start
 
@@ -40,21 +60,62 @@ Requirements: minSdk 24, Java 17, Kotlin 2.x. No core library desugaring needed.
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        Codesphere.init(this, CodesphereConfig(apiKey = BuildConfig.CODESPHERE_KEY))
+        Codesphere.init(this, CodesphereConfig(BuildConfig.CODESPHERE_KEY) {
+            debug = BuildConfig.DEBUG
+            linkSchemes = setOf("myapp")        // deep-link schemes the SDK may open
+            openWebLinksInBrowser = true        // http(s) links without an in-app match
+        })
+        Codesphere.enablePush(PushConfig { smallIcon = R.drawable.ic_notification }) // with codesphere-push
     }
 }
 ```
 
 Keep the key out of source control: put it in `local.properties` or a CI secret and expose it through
-`buildConfigField`. That is all the setup. The SDK then:
+`buildConfigField`. All `CodesphereConfig` options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `baseUrl` | console URL | API root |
+| `httpClient` | SDK client | your `OkHttpClient` to share a pool |
+| `retry` | `RetryPolicy.Interactive` | retries of `Codesphere.api` calls |
+| `logger` / `debug` | silent / off | see Debugging |
+| `collectDeviceId` | `true` | send the Android ID (`ANDROID_ID`) with the launch call |
+| `analyticsEnabledByDefault` | `true` | start with analytics off until the user opts in |
+| `linkSchemes` | empty | custom schemes deep links may use (http and https always allowed) |
+| `openWebLinksInBrowser` | `false` | open http(s) links with no in-app match in the browser |
+| `onOpenLink` | none | your router; return true when you handled the link |
+
+The SDK never crashes the host app: every entry point catches and logs its own errors. Calling any API
+before `init` does nothing and logs a warning once; suspend calls return
+`ApiResult.Err(ErrorCode.NOT_INITIALIZED)`. `init` does nothing in a secondary process (for example
+`:remote` services), so only the main process talks to the console. No file or Keystore work happens
+on the calling thread.
+
+The SDK then:
 
 - shows the **cached launch payload at once**, so the app works offline;
 - calls `/bootstrap` when the app comes to the foreground (not when a background service wakes the
   process, so opens are counted honestly) and again after 30+ minutes in the background;
-- retries network errors, 500 and 503 with backoff (2 s → 5 min, jitter), waits `Retry-After` on 429,
-  and stops calling for a day on `app_archived`;
+- retries network errors, 500 and 503 with backoff (2 s → 5 min, jitter), waits `Retry-After` (with
+  jitter) on 429 and on 503, and pauses calls for about an hour on `app_archived` (checked again on the
+  next cold start);
 - corrects a wrong phone clock from `meta.server_time`;
 - keeps the install id and its files in `noBackupFilesDir`, so a restored phone never reuses them.
+
+### Remote kill switch
+
+The launch answer may carry `config.sdk { min_version, push, analytics, promotions }`. The console can
+turn push, analytics or promotions off for an app, and an SDK older than `min_version` keeps only the
+launch call, the update policy and `Codesphere.api`. The flags are saved with the cached payload, so
+they hold offline. A missing or unreadable block changes nothing.
+
+### Deep links
+
+Links from notifications and promotions open only if they are safe: your `onOpenLink` sees them first;
+otherwise the scheme must be http, https or in `linkSchemes`. The SDK starts only an implicit
+`VIEW` + `BROWSABLE` intent in your package, never a component by class name, and refuses a link that
+matches a non-exported activity. http(s) links with no in-app match open in the browser only when
+`openWebLinksInBrowser` is set. Store links open the Play Store.
 
 ## Launch state and update policy
 
@@ -68,6 +129,7 @@ Codesphere.launch.collect { state ->
 }
 
 Codesphere.update // StateFlow<UpdatePolicy>: None | Soft(latestVersion, storeUrl) | Force(...)
+UpdatePolicy.preview(force = false) // a policy to preview the update UI
 Codesphere.refresh() // call /bootstrap now (after sign-in, pull to refresh)
 ```
 
@@ -134,39 +196,50 @@ Codesphere.auth.deleteAccount(password)
 - Email and password length (8–128) are checked on the phone first; 429 is returned at once with
   `retryAfterSeconds` so the UI can say when to try again.
 
-## Push and notifications
+## Push and notifications (`codesphere-push`)
 
 Add Firebase to the app (the `com.google.gms.google-services` plugin and the app's
-`google-services.json` from the console's Firebase project). The SDK then:
+`google-services.json` from the console's Firebase project), then call `Codesphere.enablePush(...)`
+right after `Codesphere.init`. The SDK then:
 
 - sends the FCM token and the permission state with every launch, and a new token or a permission
   change between launches once (`PUT /device/push`);
 - subscribes to the console's topics (`all`, `app_<slug>`) and follows changes;
 - creates the `general` channel (create it yourself before `init` to choose its name and importance);
 - shows Codesphere pushes that arrive while the app is open (the system shows them in the background);
-- reports each tap once (`notifications_opened`, with the next launch) and opens the deep link: in
-  your app first (an activity with a matching `VIEW` intent filter), else the browser for web links.
+- reports each tap once (`notifications_opened`, with the next launch) and opens the deep link with
+  the rules above. A tap counts only when it carries Firebase's `google.message_id` and `from` extras,
+  or the per-install secret the SDK puts on its own notifications, so other apps cannot fake opens.
+
+The message service is not registered for you, because an app has only one. Pick one:
+
+1. No service of your own: declare the SDK's.
+
+   ```xml
+   <service android:name="com.codesphere.sdk.push.CodespherePushService" android:exported="false">
+       <intent-filter>
+           <action android:name="com.google.firebase.MESSAGING_EVENT" />
+       </intent-filter>
+   </service>
+   ```
+
+2. Your own `FirebaseMessagingService`: forward to the SDK.
+
+   ```kotlin
+   override fun onNewToken(token: String) = Codesphere.push.onNewToken(token)
+   override fun onMessageReceived(message: RemoteMessage) {
+       if (!Codesphere.push.handle(message)) handleMine(message) // false: not a Codesphere push
+   }
+   ```
 
 ```kotlin
 // Android 13+: ask when it makes sense in your app (returns whether notifications can be shown).
 if (Codesphere.push.needsPermission) Codesphere.push.requestPermission(activity)
-
-Codesphere.init(this, CodesphereConfig(
-    apiKey = BuildConfig.CODESPHERE_KEY,
-    push = PushConfig(
-        smallIcon = R.drawable.ic_notification,           // monochrome status-bar icon
-        onOpen = { activity, link -> router.open(link) },  // optional: your own deep-link routing
-    ),
-))
 ```
 
 Set the same icon for notifications the system shows:
 `<meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />`.
-
-Already have a `FirebaseMessagingService`? Only one receives messages: remove the SDK's with
-`<service android:name="com.codesphere.sdk.push.CodespherePushService" tools:node="remove" />` and call
-`Codesphere.push.onNewToken(token)` and `Codesphere.push.handle(message)` from yours (`handle` returns
-false for pushes that are not Codesphere's). Without Firebase, push stays off (logged) and the rest works.
+Without Firebase or without `enablePush`, push stays off (logged) and the rest works.
 
 ### In-app list
 
@@ -257,7 +330,7 @@ Images (promotion art, icons, thumbnails) load with a disk and memory cache; no 
 ## Debugging
 
 ```kotlin
-Codesphere.init(this, CodesphereConfig(apiKey = BuildConfig.CODESPHERE_KEY, debug = BuildConfig.DEBUG))
+Codesphere.init(this, CodesphereConfig(BuildConfig.CODESPHERE_KEY) { debug = BuildConfig.DEBUG })
 ```
 
 With `debug` on, every request and answer goes to Logcat (filter `tag:Codesphere`), plus the SDK's
@@ -265,7 +338,7 @@ own steps (launch, retries, push, queue). Plain `android.util.Log`, no extra lib
 is formatted or logged.
 
 ```
-I Codesphere 0.1.0 debug · https://apps.codespherestudio.store/api/v1/ · install 6f1c… · app 42 · push on
+I Codesphere 0.2.0 debug · https://apps.codespherestudio.store/api/v1/ · install 6f1c… · app 42 · push on
 D ┌─▶ #3 POST https://apps.codespherestudio.store/api/v1/auth/login
   │ X-App-Key: ••••3f9a
   │ Authorization: Bearer cs1_••••Qx2w
@@ -284,7 +357,9 @@ W ✕ #5 POST /api/v1/bootstrap · no answer after 15002 ms: SocketTimeoutExcept
 
 - `#id` pairs a request with its answer and its retries; errors are warnings.
 - The API key, bearer token, passwords, reset codes and tokens are always masked. Bodies still contain
-  personal data (emails, profiles), so pass `BuildConfig.DEBUG`, never `true` in release.
+  personal data (emails, profiles), so pass `BuildConfig.DEBUG`. In an app that is not debuggable the
+  SDK hides all bodies even with `debug` on and logs only the request lines. Masking applies to request
+  bodies; an error `code` in an answer is always shown.
 - Give the server's `request_id` when reporting a problem: the console logs it with the request.
 - A custom `logger` receives the same lines instead of Logcat.
 
@@ -319,22 +394,45 @@ Rules the client follows from the console contract:
 - bodies over 256 KB are refused on the phone (`PAYLOAD_TOO_LARGE`);
 - paths are relative to the API root; absolute URLs and `..` are refused.
 
+## Play Data safety
+
+What each artifact sends to the Codesphere console (your server), for the Play Console form:
+
+| Data | Artifact | When | Switch |
+| --- | --- | --- | --- |
+| Install id (random, per install) | core | every request | none |
+| Android ID | core | launch call | `collectDeviceId = false` |
+| Device model, manufacturer, OS version, app version, locale, time zone | core | every request / launch call | none |
+| App interactions (your `track` events, sessions) | core | with the launch call | `analyticsEnabledByDefault`, `Codesphere.analyticsEnabled` |
+| Email, password, profile fields | core | only when the user signs up or in | user action |
+| Notification and promotion reads, opens, clicks | core | with the launch call | none |
+| FCM token, notification permission | push | launch call, on change | do not call `enablePush` |
+
+Data goes over HTTPS only, nothing is sold or shared with third parties by the SDK, and the user can
+delete the account (`Codesphere.auth.deleteAccount`). Firebase itself collects data as described in
+Google's Firebase documentation; declare it if you add `codesphere-push`.
+
 ## Develop
 
 ```bash
-./gradlew :core:testDebugUnitTest :core:lintRelease :ui:lintRelease :sample:assembleRelease
+./gradlew test lint checkKotlinAbi :sample:assembleRelease
 ```
 
 The `sample` app reads `codesphere.apiKey` and `codesphere.baseUrl` from `local.properties`
 (default base URL `http://10.0.2.2:3000/api/v1/`, the console's `npm run dev` from an emulator).
-It shows the live launch state and has buttons to preview the update dialog and screen.
 
-Lint warnings fail the build. The public API uses Kotlin explicit API mode.
+Lint warnings fail the build. The public API uses Kotlin explicit API mode, and `checkKotlinAbi`
+compares it with the checked-in dumps in `core/api`, `push/api` and `ui/api`. After an intended API
+change run `./gradlew updateKotlinAbi` and commit the dumps with the change; never remove or change a
+public declaration in a minor release.
 
 ## Release
 
-1. Set `VERSION_NAME` in `gradle.properties` and move the `Unreleased` notes in `CHANGELOG.md` under the new version.
-2. Commit, then tag and push: `git tag 0.1.1 && git push origin main 0.1.1`.
-3. Open https://jitpack.io/#shamimhossenbadol/codesphere-android-sdk and press **Get it** next to the tag to build it (or let the first app that asks trigger the build).
+1. Set `VERSION_NAME` in `gradle.properties` and move the `Unreleased` notes in `CHANGELOG.md` under it.
+2. Commit, then tag and push: `git tag v0.2.1 && git push origin main v0.2.1`.
+3. The `Release` workflow checks that the tag matches `VERSION_NAME`, runs tests, lint and the ABI
+   check, signs and publishes the three artifacts to Maven Central, and creates the GitHub release.
 
-JitPack builds `core` and `ui` from the tag with `jitpack.yml`; the tag becomes the version.
+The workflow needs these repository secrets: `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` (a
+Central Portal user token), `SIGNING_KEY` (ASCII-armoured private GPG key), `SIGNING_KEY_ID` and
+`SIGNING_PASSWORD`.

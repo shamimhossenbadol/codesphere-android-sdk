@@ -10,13 +10,9 @@ import com.codesphere.sdk.internal.KeyValueStore
 import com.codesphere.sdk.internal.LaunchController
 import com.codesphere.sdk.internal.LinkOpener
 import com.codesphere.sdk.internal.PayloadStore
-import com.codesphere.sdk.internal.PushController
-import com.codesphere.sdk.internal.PushOpen
-import com.codesphere.sdk.internal.PushOpens
-import com.codesphere.sdk.internal.PushPlatform
 import com.codesphere.sdk.internal.QueuedEvent
 import com.codesphere.sdk.internal.ServerClock
-import com.codesphere.sdk.push.CodesphereNotifications
+import com.codesphere.sdk.notifications.CodesphereNotifications
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -41,7 +37,7 @@ import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PushTest {
+class NotificationsTest {
     private val server = MockWebServer()
 
     private class MemoryPrefs : KeyValueStore {
@@ -57,19 +53,6 @@ class PushTest {
         override fun write(json: String) {
             this.json = json
         }
-    }
-
-    private class FakePlatform(
-        override val available: Boolean = true,
-        var fcmToken: String? = "token-1",
-        var enabled: Boolean = true,
-    ) : PushPlatform {
-        val subscribed = mutableListOf<String>()
-        val unsubscribed = mutableListOf<String>()
-        override suspend fun token() = fcmToken
-        override suspend fun subscribe(topic: String) = subscribed.add(topic)
-        override suspend fun unsubscribe(topic: String) = unsubscribed.add(topic)
-        override fun notificationsEnabled() = enabled
     }
 
     private val now = Iso8601.parse("2026-12-07T10:00:00.000Z")!!
@@ -182,8 +165,7 @@ class PushTest {
             call = { error("no bootstrap here") },
             requestBody = { JsonObject(emptyMap()) },
             payloadStore = MemoryStore(),
-            prefs = MemoryPrefs(),
-            currentVersion = 1,
+            currentVersion = { 1 },
             logger = CodesphereLogger.Silent,
         )
         val opened = mutableListOf<String>()
@@ -248,120 +230,4 @@ class PushTest {
         assertEquals(0, box.notifications.unread.value)
     }
 
-    @Test
-    fun `a push tap is read from the launch intent extras`() {
-        val extras = mapOf("notification_id" to " 32 ", "deep_link" to "app://book/12", "google.message_id" to "0:17|abc")
-        val open = PushOpen.from { extras[it] }!!
-        assertEquals(32L, open.notificationId)
-        assertEquals("app://book/12", open.deepLink)
-        assertEquals("0:17_abc", open.key)
-
-        assertEquals("n5", PushOpen.from { mapOf("notification_id" to "5")[it] }!!.key)
-        assertNull(PushOpen.from { mapOf("notification_id" to "x")[it] })
-        assertNull(PushOpen.from { mapOf("notification_id" to "0")[it] })
-        assertNull(PushOpen.from { emptyMap<String, String>()[it] })
-    }
-
-    @Test
-    fun `each tap is reported once, even when the activity comes back with the same intent`() = runTest {
-        val q = queue()
-        var openedCount = 0
-        val opens = PushOpens(MemoryPrefs(), q, { _, _ -> true }, onOpened = { openedCount++ })
-        val tap = PushOpen("0:1", 32, null)
-
-        assertTrue(opens.record(tap))
-        assertFalse(opens.record(tap))
-        assertTrue(opens.record(PushOpen("0:2", 33, null)))
-        assertEquals(2, openedCount)
-        assertEquals(listOf(32L, 33L), q.prepare()["notifications_opened"]!!.jsonArray.map { it.jsonPrimitive.long })
-    }
-
-    private fun controller(platform: FakePlatform, prefs: MemoryPrefs = MemoryPrefs(), known: Boolean = true) =
-        PushController(platform, prefs, engine(), CodesphereLogger.Silent, deviceKnown = { known })
-
-    @Test
-    fun `the launch carries token and permission, and a confirmed state sends nothing more`() = runTest {
-        val platform = FakePlatform()
-        val prefs = MemoryPrefs()
-        val fresh = controller(platform, prefs, known = false)
-        fresh.refreshToken()
-        val fields = fresh.launchFields()
-        assertEquals("token-1", fields["fcm_token"]!!.jsonPrimitive.content)
-        assertEquals("true", fields["push_enabled"]!!.jsonPrimitive.content)
-        fresh.onLaunchSucceeded(emptyList())
-        fresh.sync()
-        assertEquals(0, server.requestCount)
-    }
-
-    @Test
-    fun `a new token or a permission change between launches is sent once`() = runTest {
-        val platform = FakePlatform()
-        val prefs = MemoryPrefs()
-        val push = controller(platform, prefs)
-        push.launchFields()
-        push.onLaunchSucceeded(emptyList())
-
-        ok("""{"updated":true}""")
-        push.onNewToken("token-2")
-        val put = server.takeRequest(5, TimeUnit.SECONDS)!!
-        assertEquals("PUT", put.method)
-        assertEquals("/api/v1/device/push", put.url.encodedPath)
-        val body = Json.parseToJsonElement(put.body!!.utf8()).jsonObject
-        assertEquals("token-2", body["fcm_token"]!!.jsonPrimitive.content)
-        assertEquals("true", body["push_enabled"]!!.jsonPrimitive.content)
-        push.sync()
-        assertEquals(1, server.requestCount)
-
-        ok("""{"updated":true}""")
-        platform.enabled = false
-        push.sync()
-        assertEquals("false", Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject["push_enabled"]!!.jsonPrimitive.content)
-        assertEquals(false, push.enabled.value)
-    }
-
-    @Test
-    fun `a 404 before the first launch leaves the state for the launch call`() = runTest {
-        val platform = FakePlatform()
-        val prefs = MemoryPrefs()
-        val push = controller(platform, prefs)
-        err(404, "not_found")
-        push.onNewToken("token-9")
-        assertEquals(1, server.requestCount)
-        assertNull(prefs.getString(PushController.KEY_SYNCED))
-        assertEquals("token-9", push.launchFields()["fcm_token"]!!.jsonPrimitive.content)
-    }
-
-    @Test
-    fun `topics follow the console and are made again for a new token`() = runTest {
-        val platform = FakePlatform()
-        val prefs = MemoryPrefs()
-        val push = controller(platform, prefs, known = false)
-        push.refreshToken()
-
-        push.syncTopics(listOf("all", "app_islamic-pdf", "bad topic!"))
-        assertEquals(listOf("all", "app_islamic-pdf"), platform.subscribed)
-
-        push.syncTopics(listOf("all", "app_islamic-pdf"))
-        assertEquals(2, platform.subscribed.size)
-
-        push.syncTopics(listOf("all"))
-        assertEquals(listOf("app_islamic-pdf"), platform.unsubscribed)
-
-        push.onNewToken("token-2")
-        push.syncTopics(listOf("all"))
-        assertEquals(listOf("all", "app_islamic-pdf", "all"), platform.subscribed)
-    }
-
-    @Test
-    fun `without Firebase there is no token, topic or request`() = runTest {
-        val platform = FakePlatform(available = false)
-        val push = controller(platform)
-        push.refreshToken()
-        push.onNewToken("x")
-        push.syncTopics(listOf("all"))
-        assertNull(push.launchFields()["fcm_token"])
-        assertNull(push.token.value)
-        assertTrue(platform.subscribed.isEmpty())
-        assertEquals(0, server.requestCount)
-    }
 }

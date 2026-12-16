@@ -5,11 +5,12 @@ import com.codesphere.sdk.api.ApiError
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.api.ErrorCode
 import com.codesphere.sdk.api.RetryPolicy
-import com.codesphere.sdk.launch.LaunchPayload
 import com.codesphere.sdk.launch.LaunchState
 import com.codesphere.sdk.launch.SessionState
 import com.codesphere.sdk.launch.UpdatePolicy
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,46 +23,43 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-
-internal interface KeyValueStore {
-    fun getString(key: String): String?
-    fun putString(key: String, value: String?)
-}
-
-internal interface PayloadStore {
-    fun read(): String?
-    fun write(json: String)
-}
+import kotlin.random.Random
 
 internal class LaunchController(
     private val scope: CoroutineScope,
     private val call: suspend (JsonObject) -> ApiResult<JsonObject>,
     private val requestBody: () -> JsonObject,
     private val payloadStore: PayloadStore,
-    private val prefs: KeyValueStore,
-    private val currentVersion: Int,
+    private val currentVersion: () -> Int,
     private val logger: CodesphereLogger,
     private val now: () -> Long = System::currentTimeMillis,
     private val backoff: RetryPolicy = RetryPolicy(maxAttempts = Int.MAX_VALUE),
-    private val onSessionInvalid: () -> Unit = {},
+    private val onSessionInvalid: suspend () -> Unit = {},
     private val queue: LaunchQueue? = null,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val random: Random = Random.Default,
 ) {
+    private val decoder = LaunchDecoder(logger)
     private val _state = MutableStateFlow<LaunchState>(LaunchState.Loading)
     val state: StateFlow<LaunchState> = _state.asStateFlow()
 
     val update: StateFlow<UpdatePolicy> = _state
-        .map { s -> (s as? LaunchState.Ready)?.let { UpdatePolicy.from(it.payload.config.update, currentVersion) } ?: UpdatePolicy.None }
+        .map { s -> (s as? LaunchState.Ready)?.let { UpdatePolicy.from(it.payload.update, currentVersion()) } ?: UpdatePolicy.None }
         .stateIn(scope, SharingStarted.Eagerly, UpdatePolicy.None)
 
     private val mutex = Mutex()
     private var cachedRaw: JsonObject? = null
     private var job: Job? = null
+
     @Volatile private var inForeground = false
+
+    @Volatile private var archivedUntil = 0L
     private var backgroundedAt: Long? = null
     private var succeededThisProcess = false
 
@@ -72,11 +70,9 @@ internal class LaunchController(
                     .onFailure { logger.log(CodesphereLogger.Level.WARN, "cached launch payload unreadable", it) }
                     .getOrNull()
                 if (cachedRaw == null) cachedRaw = raw
-                val payload = raw?.let(::decode)
-                if (payload != null && _state.value == LaunchState.Loading) {
-                    _state.value = LaunchState.Ready(payload, fromCache = true)
+                if (raw != null && _state.value == LaunchState.Loading) {
+                    _state.value = LaunchState.Ready(decoder.decode(raw), fromCache = true)
                 }
-                if (isArchived()) _state.value = archivedState()
             }
         }
     }
@@ -111,9 +107,12 @@ internal class LaunchController(
         var attempt = 0
         var splits = 0
         while (scope.isActive) {
-            if (isArchived()) {
+            if (archived()) {
                 _state.value = archivedState()
-                return
+                val wait = archivedUntil - now()
+                if (!inForeground || wait <= 0) return
+                delay(wait)
+                continue
             }
             val body = mutex.withLock {
                 val queued = queue?.prepare() ?: emptyMap()
@@ -131,14 +130,15 @@ internal class LaunchController(
                         logger.log(CodesphereLogger.Level.INFO, "bootstrap body too large: batch split, sending again", null)
                         continue
                     }
+                    val retryAfter = error.retryAfterSeconds?.coerceIn(1L, 3_600L)?.times(1_000)
                     val wait = when {
                         error.code == ErrorCode.APP_ARCHIVED -> {
-                            prefs.putString(KEY_ARCHIVED_UNTIL, (now() + ARCHIVED_RECHECK_MILLIS).toString())
-                            null
+                            markArchived()
+                            archivedUntil - now()
                         }
-                        error.code == ErrorCode.RATE_LIMITED ->
-                            (error.retryAfterSeconds ?: 60L).coerceIn(1L, 3_600L) * 1_000
-                        error.code.isRetryable -> backoff.delayFor(attempt)
+                        error.isRateLimited -> jitter(retryAfter ?: 60_000L)
+                        error.isUnavailable && retryAfter != null -> jitter(retryAfter)
+                        error.isRetryable -> backoff.delayFor(attempt)
                         else -> null
                     }
                     publishFailure(error)
@@ -156,41 +156,44 @@ internal class LaunchController(
     }
 
     private suspend fun onSuccess(data: JsonObject) {
-        mutex.withLock {
+        val payload = mutex.withLock {
             val merged = mergeMoreApps(data, cachedRaw)
-            val payload = decode(merged) ?: run {
-                publishFailure(ApiError(ErrorCode.INVALID_RESPONSE, ErrorCode.INVALID_RESPONSE.wire, "Unreadable launch payload", 200))
-                return
-            }
+            val payload = decoder.decode(merged)
             cachedRaw = merged
-            runCatching { payloadStore.write(CodesphereJson.encodeToString(JsonElement.serializer(), merged)) }
-                .onFailure { logger.log(CodesphereLogger.Level.WARN, "could not cache the launch payload", it) }
-            prefs.putString(KEY_ARCHIVED_UNTIL, null)
+            save(merged)
+            archivedUntil = 0L
             succeededThisProcess = true
             _state.value = LaunchState.Ready(payload, fromCache = false)
-            if (payload.config.auth.session == SessionState.INVALID) onSessionInvalid()
+            payload
+        }
+        if (payload.auth.session == SessionState.INVALID) onSessionInvalid()
+    }
+
+    suspend fun accept(data: JsonObject) = withContext(io) { onSuccess(JsonObject(data - "token")) }
+
+    suspend fun editCached(edit: (JsonObject) -> JsonObject) {
+        withContext(io) {
+            mutex.withLock {
+                val raw = cachedRaw ?: return@withLock
+                val edited = edit(raw)
+                val payload = decoder.decode(edited)
+                cachedRaw = edited
+                save(edited)
+                _state.value = when (val s = _state.value) {
+                    is LaunchState.Ready -> LaunchState.Ready(payload, s.fromCache, s.lastError)
+                    else -> LaunchState.Ready(payload, fromCache = true)
+                }
+            }
         }
     }
 
-    suspend fun accept(data: JsonObject) = onSuccess(JsonObject(data - "token"))
-
-    suspend fun editCached(edit: (JsonObject) -> JsonObject) {
-        mutex.withLock {
-            val raw = cachedRaw ?: return
-            val edited = edit(raw)
-            val payload = decode(edited) ?: return
-            cachedRaw = edited
-            runCatching { payloadStore.write(CodesphereJson.encodeToString(JsonElement.serializer(), edited)) }
-                .onFailure { logger.log(CodesphereLogger.Level.WARN, "could not cache the launch payload", it) }
-            _state.value = when (val s = _state.value) {
-                is LaunchState.Ready -> s.copy(payload = payload)
-                else -> LaunchState.Ready(payload, fromCache = true)
-            }
-        }
+    private fun save(raw: JsonObject) {
+        runCatching { payloadStore.write(CodesphereJson.encodeToString(JsonElement.serializer(), raw)) }
+            .onFailure { logger.log(CodesphereLogger.Level.WARN, "could not cache the launch payload", it) }
     }
 
     private fun publishFailure(error: ApiError) {
-        val cached = cachedRaw?.let(::decode)
+        val cached = cachedRaw?.let(decoder::decode)
         _state.value = when {
             error.code == ErrorCode.APP_ARCHIVED -> LaunchState.Failed(error)
             cached != null -> LaunchState.Ready(cached, fromCache = true, lastError = error)
@@ -198,9 +201,7 @@ internal class LaunchController(
         }
     }
 
-    private fun decode(raw: JsonObject): LaunchPayload? = runCatching {
-        CodesphereJson.decodeFromJsonElement(LaunchPayload.serializer(), raw)
-    }.onFailure { logger.log(CodesphereLogger.Level.WARN, "launch payload did not decode", it) }.getOrNull()
+    private fun jitter(millis: Long): Long = millis + random.nextLong(millis / 5 + 1)
 
     private fun JsonObject.withMoreAppsVersion(): JsonObject {
         val version = cachedMoreAppsVersion() ?: return this
@@ -215,26 +216,22 @@ internal class LaunchController(
         return (moreApps["version"] as? JsonPrimitive)?.contentOrNull
     }
 
-    private fun isArchived(): Boolean {
-        val until = prefs.getString(KEY_ARCHIVED_UNTIL)?.toLongOrNull() ?: return false
-        return now() < until
-    }
+    private fun archivedState() = LaunchState.Failed(ApiError.local(ErrorCode.APP_ARCHIVED, "This app is retired.", 410))
 
-    private fun archivedState() = LaunchState.Failed(
-        ApiError(ErrorCode.APP_ARCHIVED, ErrorCode.APP_ARCHIVED.wire, "This app is retired.", 410),
-    )
+    fun archived(): Boolean = now() < archivedUntil
 
-    internal fun archived(): Boolean = isArchived()
+    fun archivedError(): ApiError? =
+        if (archived()) ApiError.local(ErrorCode.APP_ARCHIVED, "This app is retired; calls are paused.", 410) else null
 
-    internal fun markArchived() {
-        prefs.putString(KEY_ARCHIVED_UNTIL, (now() + ARCHIVED_RECHECK_MILLIS).toString())
+    fun markArchived() {
+        val spread = (ARCHIVED_RECHECK_MILLIS * ARCHIVED_JITTER).toLong()
+        archivedUntil = now() + ARCHIVED_RECHECK_MILLIS - spread + random.nextLong(2 * spread + 1)
     }
 
     companion object {
         const val RELAUNCH_AFTER_MILLIS: Long = 30 * 60 * 1_000L
-        const val ARCHIVED_RECHECK_MILLIS: Long = 24 * 60 * 60 * 1_000L
-        const val KEY_ARCHIVED_UNTIL: String = "archived_until"
-
+        const val ARCHIVED_RECHECK_MILLIS: Long = 60 * 60 * 1_000L
+        const val ARCHIVED_JITTER: Double = 0.2
         const val MAX_SPLITS: Int = 12
 
         fun mergeMoreApps(fresh: JsonObject, cached: JsonObject?): JsonObject {

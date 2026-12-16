@@ -98,7 +98,9 @@ internal class AnalyticsQueue(
     private val writeDelayMillis: Long = 500,
 ) : LaunchQueue {
     private val lock = Any()
-    private var state: QueueState = load()
+    private var state: QueueState = QueueState()
+    private var loaded = false
+    private val replay = mutableListOf<(QueueState) -> QueueState>()
     private var pendingWrite: Job? = null
     private var dirty = false
 
@@ -141,13 +143,18 @@ internal class AnalyticsQueue(
     }
 
     override fun prepare(): JsonObject = synchronized(lock) {
+        load()
         val batch = state.batch ?: newBatch() ?: return JsonObject(emptyMap())
         toJson(batch)
     }
 
-    override fun delivered() = mutate { it.copy(batch = null) }
+    override fun delivered() {
+        load()
+        mutate { it.copy(batch = null) }
+    }
 
     override fun tooLarge(): Boolean = synchronized(lock) {
+        load()
         val batch = state.batch ?: return false
         val total = batch.events.size + batch.sessions.size
         if (total == 0) return false
@@ -169,9 +176,12 @@ internal class AnalyticsQueue(
         true
     }
 
-    val size: Int get() = synchronized(lock) { state.pendingEvents.size + (state.batch?.events?.size ?: 0) }
+    val size: Int get() = synchronized(lock) { load(); state.pendingEvents.size + (state.batch?.events?.size ?: 0) }
 
-    internal fun snapshot(): QueueState = synchronized(lock) { state }
+    internal fun snapshot(): QueueState = synchronized(lock) {
+        load()
+        state
+    }
 
     fun clear() = mutate { QueueState() }
 
@@ -184,6 +194,7 @@ internal class AnalyticsQueue(
 
     fun flush() {
         val toWrite = synchronized(lock) {
+            load()
             pendingWrite?.cancel()
             pendingWrite = null
             if (!dirty) return
@@ -240,11 +251,27 @@ internal class AnalyticsQueue(
     private fun encodedSize(batch: Batch): Int =
         CodesphereJson.encodeToString(JsonElement.serializer(), toJson(batch)).toByteArray().size
 
-    private inline fun mutateEngagement(change: (Engagement) -> Engagement) =
+    private fun mutateEngagement(change: (Engagement) -> Engagement) =
         mutate { it.copy(pendingEngagement = change(it.pendingEngagement)) }
 
-    private inline fun mutate(change: (QueueState) -> QueueState) {
-        synchronized(lock) { replace(change(state)) }
+    private fun mutate(change: (QueueState) -> QueueState) {
+        synchronized(lock) {
+            if (!loaded) replay += change
+            replace(change(state))
+        }
+    }
+
+    fun load() {
+        synchronized(lock) {
+            if (loaded) return
+            var next = read()
+            for (change in replay) next = change(next)
+            val changed = replay.isNotEmpty()
+            replay.clear()
+            loaded = true
+            state = next
+            if (changed) dirty = true
+        }
     }
 
     private fun replace(next: QueueState) {
@@ -259,7 +286,7 @@ internal class AnalyticsQueue(
         }
     }
 
-    private fun load(): QueueState = runCatching {
+    private fun read(): QueueState = runCatching {
         store.read()?.let { CodesphereJson.decodeFromString(QueueState.serializer(), it) }
     }.onFailure { logger.log(CodesphereLogger.Level.WARN, "analytics queue unreadable: starting empty", it) }
         .getOrNull() ?: QueueState()

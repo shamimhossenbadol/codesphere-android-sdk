@@ -1,0 +1,491 @@
+public final class com/codesphere/sdk/Codesphere {
+	public static final field INSTANCE Lcom/codesphere/sdk/Codesphere;
+	public static final field VERSION Ljava/lang/String;
+	public final fun getAnalyticsEnabled ()Z
+	public final fun getApi ()Lcom/codesphere/sdk/api/CodesphereApi;
+	public final fun getAuth ()Lcom/codesphere/sdk/auth/CodesphereAuth;
+	public final fun getLaunch ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getMoreApps ()Lcom/codesphere/sdk/promo/CodesphereMoreApps;
+	public final fun getNotifications ()Lcom/codesphere/sdk/notifications/CodesphereNotifications;
+	public final fun getPromotions ()Lcom/codesphere/sdk/promo/CodespherePromotions;
+	public final fun getUpdate ()Lkotlinx/coroutines/flow/StateFlow;
+	public static final fun init (Landroid/content/Context;Lcom/codesphere/sdk/CodesphereConfig;)V
+	public final fun installId (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun isInitialized ()Z
+	public final fun refresh ()V
+	public final fun setAnalyticsEnabled (Z)V
+	public static final fun track (Ljava/lang/String;)Z
+	public static final fun track (Ljava/lang/String;Ljava/util/Map;)Z
+	public static synthetic fun track$default (Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Z
+}
+
+public final class com/codesphere/sdk/CodesphereConfig {
+	public static final field Companion Lcom/codesphere/sdk/CodesphereConfig$Companion;
+	public static final field DEFAULT_BASE_URL Ljava/lang/String;
+	public final fun getAnalyticsEnabledByDefault ()Z
+	public final fun getApiKey ()Ljava/lang/String;
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getCollectDeviceId ()Z
+	public final fun getDebug ()Z
+	public final fun getHttpClient ()Lokhttp3/OkHttpClient;
+	public final fun getLinkSchemes ()Ljava/util/Set;
+	public final fun getLogger ()Lcom/codesphere/sdk/CodesphereLogger;
+	public final fun getOnOpenLink ()Lkotlin/jvm/functions/Function2;
+	public final fun getOpenWebLinksInBrowser ()Z
+	public final fun getRetry ()Lcom/codesphere/sdk/api/RetryPolicy;
+}
+
+public final class com/codesphere/sdk/CodesphereConfig$Builder {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun build ()Lcom/codesphere/sdk/CodesphereConfig;
+	public final fun getAnalyticsEnabledByDefault ()Z
+	public final fun getApiKey ()Ljava/lang/String;
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getCollectDeviceId ()Z
+	public final fun getDebug ()Z
+	public final fun getHttpClient ()Lokhttp3/OkHttpClient;
+	public final fun getLinkSchemes ()Ljava/util/Set;
+	public final fun getLogger ()Lcom/codesphere/sdk/CodesphereLogger;
+	public final fun getOnOpenLink ()Lkotlin/jvm/functions/Function2;
+	public final fun getOpenWebLinksInBrowser ()Z
+	public final fun getRetry ()Lcom/codesphere/sdk/api/RetryPolicy;
+	public final fun setAnalyticsEnabledByDefault (Z)V
+	public final fun setBaseUrl (Ljava/lang/String;)V
+	public final fun setCollectDeviceId (Z)V
+	public final fun setDebug (Z)V
+	public final fun setHttpClient (Lokhttp3/OkHttpClient;)V
+	public final fun setLinkSchemes (Ljava/util/Set;)V
+	public final fun setLogger (Lcom/codesphere/sdk/CodesphereLogger;)V
+	public final fun setOnOpenLink (Lkotlin/jvm/functions/Function2;)V
+	public final fun setOpenWebLinksInBrowser (Z)V
+	public final fun setRetry (Lcom/codesphere/sdk/api/RetryPolicy;)V
+}
+
+public final class com/codesphere/sdk/CodesphereConfig$Companion {
+}
+
+public final class com/codesphere/sdk/CodesphereConfigKt {
+	public static final fun CodesphereConfig (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/codesphere/sdk/CodesphereConfig;
+	public static synthetic fun CodesphereConfig$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/codesphere/sdk/CodesphereConfig;
+}
+
+public abstract interface class com/codesphere/sdk/CodesphereLogger {
+	public static final field Companion Lcom/codesphere/sdk/CodesphereLogger$Companion;
+	public abstract fun log (Lcom/codesphere/sdk/CodesphereLogger$Level;Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
+public final class com/codesphere/sdk/CodesphereLogger$Companion {
+	public final fun getLogcat ()Lcom/codesphere/sdk/CodesphereLogger;
+	public final fun getSilent ()Lcom/codesphere/sdk/CodesphereLogger;
+}
+
+public final class com/codesphere/sdk/CodesphereLogger$Level : java/lang/Enum {
+	public static final field DEBUG Lcom/codesphere/sdk/CodesphereLogger$Level;
+	public static final field ERROR Lcom/codesphere/sdk/CodesphereLogger$Level;
+	public static final field INFO Lcom/codesphere/sdk/CodesphereLogger$Level;
+	public static final field WARN Lcom/codesphere/sdk/CodesphereLogger$Level;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/CodesphereLogger$Level;
+	public static fun values ()[Lcom/codesphere/sdk/CodesphereLogger$Level;
+}
+
+public abstract interface annotation class com/codesphere/sdk/InternalCodesphereApi : java/lang/annotation/Annotation {
+}
+
+public final class com/codesphere/sdk/api/ApiError {
+	public final fun fieldError (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getCode ()Lcom/codesphere/sdk/api/ErrorCode;
+	public final fun getDetails ()Ljava/util/Map;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getRawCode ()Ljava/lang/String;
+	public final fun getRequestId ()Ljava/lang/String;
+	public final fun getRetryAfterSeconds ()Ljava/lang/Long;
+	public final fun getStatus ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/api/ApiException : java/lang/RuntimeException {
+	public fun <init> (Lcom/codesphere/sdk/api/ApiError;)V
+	public final fun getError ()Lcom/codesphere/sdk/api/ApiError;
+}
+
+public abstract interface class com/codesphere/sdk/api/ApiResult {
+}
+
+public final class com/codesphere/sdk/api/ApiResult$Err : com/codesphere/sdk/api/ApiResult {
+	public fun <init> (Lcom/codesphere/sdk/api/ApiError;)V
+	public final fun getError ()Lcom/codesphere/sdk/api/ApiError;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/api/ApiResult$Ok : com/codesphere/sdk/api/ApiResult {
+	public fun <init> (Ljava/lang/Object;Lcom/codesphere/sdk/api/ResponseMeta;)V
+	public final fun getData ()Ljava/lang/Object;
+	public final fun getMeta ()Lcom/codesphere/sdk/api/ResponseMeta;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/api/ApiResultKt {
+	public static final fun errorOrNull (Lcom/codesphere/sdk/api/ApiResult;)Lcom/codesphere/sdk/api/ApiError;
+	public static final fun fold (Lcom/codesphere/sdk/api/ApiResult;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static final fun getOrNull (Lcom/codesphere/sdk/api/ApiResult;)Ljava/lang/Object;
+	public static final fun getOrThrow (Lcom/codesphere/sdk/api/ApiResult;)Ljava/lang/Object;
+	public static final fun isOk (Lcom/codesphere/sdk/api/ApiResult;)Z
+	public static final fun map (Lcom/codesphere/sdk/api/ApiResult;Lkotlin/jvm/functions/Function1;)Lcom/codesphere/sdk/api/ApiResult;
+	public static final fun onFailure (Lcom/codesphere/sdk/api/ApiResult;Lkotlin/jvm/functions/Function1;)Lcom/codesphere/sdk/api/ApiResult;
+	public static final fun onSuccess (Lcom/codesphere/sdk/api/ApiResult;Lkotlin/jvm/functions/Function1;)Lcom/codesphere/sdk/api/ApiResult;
+}
+
+public final class com/codesphere/sdk/api/CodesphereApi {
+	public final fun encode (Lkotlinx/serialization/SerializationStrategy;Ljava/lang/Object;)Lkotlinx/serialization/json/JsonElement;
+	public final fun request (Lcom/codesphere/sdk/api/HttpMethod;Ljava/lang/String;Lkotlinx/serialization/DeserializationStrategy;Ljava/util/Map;Lkotlinx/serialization/json/JsonElement;Lcom/codesphere/sdk/api/RetryPolicy;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun request$default (Lcom/codesphere/sdk/api/CodesphereApi;Lcom/codesphere/sdk/api/HttpMethod;Ljava/lang/String;Lkotlinx/serialization/DeserializationStrategy;Ljava/util/Map;Lkotlinx/serialization/json/JsonElement;Lcom/codesphere/sdk/api/RetryPolicy;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/codesphere/sdk/api/ErrorCode : java/lang/Enum {
+	public static final field APP_ARCHIVED Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field APP_UNKNOWN Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field AUTH_INVALID Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field AUTH_REQUIRED Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field BAD_REQUEST Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field CONFLICT Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field FORBIDDEN Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field INVALID_RESPONSE Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field METHOD_NOT_ALLOWED Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field NETWORK Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field NOT_FOUND Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field NOT_INITIALIZED Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field PAYLOAD_TOO_LARGE Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field PROFILE_INCOMPLETE Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field RATE_LIMITED Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field SERVER_ERROR Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field SERVICE_UNAVAILABLE Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field UNKNOWN Lcom/codesphere/sdk/api/ErrorCode;
+	public static final field VALIDATION_FAILED Lcom/codesphere/sdk/api/ErrorCode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/api/ErrorCode;
+	public static fun values ()[Lcom/codesphere/sdk/api/ErrorCode;
+}
+
+public final class com/codesphere/sdk/api/HttpMethod : java/lang/Enum {
+	public static final field DELETE Lcom/codesphere/sdk/api/HttpMethod;
+	public static final field GET Lcom/codesphere/sdk/api/HttpMethod;
+	public static final field PATCH Lcom/codesphere/sdk/api/HttpMethod;
+	public static final field POST Lcom/codesphere/sdk/api/HttpMethod;
+	public static final field PUT Lcom/codesphere/sdk/api/HttpMethod;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/api/HttpMethod;
+	public static fun values ()[Lcom/codesphere/sdk/api/HttpMethod;
+}
+
+public final class com/codesphere/sdk/api/ResponseMeta {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public final fun getRequestId ()Ljava/lang/String;
+	public final fun getServerTimeMillis ()Ljava/lang/Long;
+}
+
+public final class com/codesphere/sdk/api/RetryPolicy {
+	public static final field Companion Lcom/codesphere/sdk/api/RetryPolicy$Companion;
+	public fun <init> ()V
+	public fun <init> (IJJJ)V
+	public synthetic fun <init> (IJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBaseDelayMillis ()J
+	public final fun getMaxAttempts ()I
+	public final fun getMaxDelayMillis ()J
+	public final fun getMaxRetryAfterMillis ()J
+}
+
+public final class com/codesphere/sdk/api/RetryPolicy$Companion {
+	public final fun getInteractive ()Lcom/codesphere/sdk/api/RetryPolicy;
+	public final fun getNone ()Lcom/codesphere/sdk/api/RetryPolicy;
+}
+
+public abstract interface class com/codesphere/sdk/auth/AuthResult {
+}
+
+public final class com/codesphere/sdk/auth/AuthResult$Failed : com/codesphere/sdk/auth/AuthResult {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/codesphere/sdk/api/ApiError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/auth/AuthResult$NeedsProfile : com/codesphere/sdk/auth/AuthResult {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFields ()Ljava/util/List;
+	public final fun getMissing ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/auth/AuthResult$SignedIn : com/codesphere/sdk/auth/AuthResult {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUser ()Lcom/codesphere/sdk/launch/LaunchUser;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/auth/CodesphereAuth {
+	public final fun changePassword (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun deleteAccount (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getConfig ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getUser ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun isSignedIn ()Z
+	public final fun logIn (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun logIn$default (Lcom/codesphere/sdk/auth/CodesphereAuth;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun logOut (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requestPasswordReset (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun resetPassword (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun signUp (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun signUp$default (Lcom/codesphere/sdk/auth/CodesphereAuth;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun updateProfile (Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/codesphere/sdk/auth/FieldProblem : java/lang/Enum {
+	public static final field INVALID_DATE Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field INVALID_PHONE Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field NOT_AN_OPTION Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field NOT_A_NUMBER Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field NOT_TRUE_OR_FALSE Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field REQUIRED Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field TOO_LARGE Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field TOO_LONG Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field TOO_SHORT Lcom/codesphere/sdk/auth/FieldProblem;
+	public static final field TOO_SMALL Lcom/codesphere/sdk/auth/FieldProblem;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/auth/FieldProblem;
+	public static fun values ()[Lcom/codesphere/sdk/auth/FieldProblem;
+}
+
+public final class com/codesphere/sdk/auth/ProfileUpdate {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMissingFields ()Ljava/util/List;
+	public final fun getProfile ()Lkotlinx/serialization/json/JsonObject;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/auth/SignupForm {
+	public static final field INSTANCE Lcom/codesphere/sdk/auth/SignupForm;
+	public final fun check (Lcom/codesphere/sdk/launch/SignupField;Ljava/lang/Object;)Lcom/codesphere/sdk/auth/FieldProblem;
+	public final fun validate (Ljava/util/List;Ljava/util/Map;Z)Ljava/util/Map;
+	public static synthetic fun validate$default (Lcom/codesphere/sdk/auth/SignupForm;Ljava/util/List;Ljava/util/Map;ZILjava/lang/Object;)Ljava/util/Map;
+}
+
+public final class com/codesphere/sdk/auth/SignupFormKt {
+	public static final fun getProfileErrors (Lcom/codesphere/sdk/api/ApiError;)Ljava/util/Map;
+}
+
+public final class com/codesphere/sdk/launch/AuthConfig {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMode ()Lcom/codesphere/sdk/launch/AuthMode;
+	public final fun getSession ()Lcom/codesphere/sdk/launch/SessionState;
+	public final fun getSignupFields ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/AuthMode : java/lang/Enum {
+	public static final field NONE Lcom/codesphere/sdk/launch/AuthMode;
+	public static final field OPTIONAL Lcom/codesphere/sdk/launch/AuthMode;
+	public static final field REQUIRED Lcom/codesphere/sdk/launch/AuthMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/launch/AuthMode;
+	public static fun values ()[Lcom/codesphere/sdk/launch/AuthMode;
+}
+
+public final class com/codesphere/sdk/launch/FieldType : java/lang/Enum {
+	public static final field BOOLEAN Lcom/codesphere/sdk/launch/FieldType;
+	public static final field CHOICE Lcom/codesphere/sdk/launch/FieldType;
+	public static final field DATE Lcom/codesphere/sdk/launch/FieldType;
+	public static final field NUMBER Lcom/codesphere/sdk/launch/FieldType;
+	public static final field PHONE Lcom/codesphere/sdk/launch/FieldType;
+	public static final field TEXT Lcom/codesphere/sdk/launch/FieldType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/launch/FieldType;
+	public static fun values ()[Lcom/codesphere/sdk/launch/FieldType;
+}
+
+public final class com/codesphere/sdk/launch/LaunchDevice {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFirstSeenAt ()Ljava/lang/String;
+	public final fun getId ()J
+	public fun hashCode ()I
+	public final fun isNew ()Z
+	public final fun isReinstall ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/LaunchPayload {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuth ()Lcom/codesphere/sdk/launch/AuthConfig;
+	public final fun getDevice ()Lcom/codesphere/sdk/launch/LaunchDevice;
+	public final fun getMoreApps ()Ljava/util/List;
+	public final fun getNotificationsUnread ()I
+	public final fun getPromotion ()Lcom/codesphere/sdk/launch/Promotion;
+	public final fun getUser ()Lcom/codesphere/sdk/launch/LaunchUser;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/codesphere/sdk/launch/LaunchState {
+}
+
+public final class com/codesphere/sdk/launch/LaunchState$Failed : com/codesphere/sdk/launch/LaunchState {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/codesphere/sdk/api/ApiError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/LaunchState$Loading : com/codesphere/sdk/launch/LaunchState {
+	public static final field INSTANCE Lcom/codesphere/sdk/launch/LaunchState$Loading;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/LaunchState$Ready : com/codesphere/sdk/launch/LaunchState {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFromCache ()Z
+	public final fun getLastError ()Lcom/codesphere/sdk/api/ApiError;
+	public final fun getPayload ()Lcom/codesphere/sdk/launch/LaunchPayload;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/LaunchStateKt {
+	public static final fun getPayloadOrNull (Lcom/codesphere/sdk/launch/LaunchState;)Lcom/codesphere/sdk/launch/LaunchPayload;
+}
+
+public final class com/codesphere/sdk/launch/LaunchUser {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEmail ()Ljava/lang/String;
+	public final fun getId ()J
+	public final fun getMissingFields ()Ljava/util/List;
+	public final fun getProfile ()Lkotlinx/serialization/json/JsonObject;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/MoreApp {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIconUrl ()Ljava/lang/String;
+	public final fun getId ()J
+	public final fun getInstalled ()Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPackageName ()Ljava/lang/String;
+	public final fun getStoreUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/Promotion {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getCtaText ()Ljava/lang/String;
+	public final fun getCtaUrl ()Ljava/lang/String;
+	public final fun getId ()J
+	public final fun getImageUrl ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/SessionState : java/lang/Enum {
+	public static final field INVALID Lcom/codesphere/sdk/launch/SessionState;
+	public static final field NONE Lcom/codesphere/sdk/launch/SessionState;
+	public static final field VALID Lcom/codesphere/sdk/launch/SessionState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/launch/SessionState;
+	public static fun values ()[Lcom/codesphere/sdk/launch/SessionState;
+}
+
+public final class com/codesphere/sdk/launch/SignupField {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getMax ()Ljava/lang/Double;
+	public final fun getMin ()Ljava/lang/Double;
+	public final fun getOptions ()Ljava/util/List;
+	public final fun getRequired ()Z
+	public final fun getType ()Lcom/codesphere/sdk/launch/FieldType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/codesphere/sdk/launch/UpdatePolicy {
+	public static final field Companion Lcom/codesphere/sdk/launch/UpdatePolicy$Companion;
+}
+
+public final class com/codesphere/sdk/launch/UpdatePolicy$Companion {
+	public final fun preview (ZLjava/lang/Integer;)Lcom/codesphere/sdk/launch/UpdatePolicy;
+	public static synthetic fun preview$default (Lcom/codesphere/sdk/launch/UpdatePolicy$Companion;ZLjava/lang/Integer;ILjava/lang/Object;)Lcom/codesphere/sdk/launch/UpdatePolicy;
+}
+
+public final class com/codesphere/sdk/launch/UpdatePolicy$Force : com/codesphere/sdk/launch/UpdatePolicy {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLatestVersion ()Ljava/lang/Integer;
+	public final fun getStoreUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/UpdatePolicy$None : com/codesphere/sdk/launch/UpdatePolicy {
+	public static final field INSTANCE Lcom/codesphere/sdk/launch/UpdatePolicy$None;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/launch/UpdatePolicy$Soft : com/codesphere/sdk/launch/UpdatePolicy {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLatestVersion ()Ljava/lang/Integer;
+	public final fun getStoreUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/notifications/CodesphereNotifications {
+	public final fun getUnread ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun isRead (Lcom/codesphere/sdk/notifications/NotificationItem;)Z
+	public final fun markAllRead ()V
+	public final fun markRead (J)V
+	public final fun markRead (Ljava/util/Collection;)V
+	public final fun open (Landroid/app/Activity;Lcom/codesphere/sdk/notifications/NotificationItem;)Z
+	public final fun page (Ljava/lang/Long;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun page$default (Lcom/codesphere/sdk/notifications/CodesphereNotifications;Ljava/lang/Long;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/codesphere/sdk/notifications/NotificationItem {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getDeepLink ()Ljava/lang/String;
+	public final fun getId ()J
+	public final fun getImageUrl ()Ljava/lang/String;
+	public final fun getRead ()Z
+	public final fun getSentAt ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/notifications/NotificationPage {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getNextBefore ()Ljava/lang/Long;
+	public final fun getUnread ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/promo/CodesphereMoreApps {
+	public final fun getApps ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun open (Landroid/content/Context;Lcom/codesphere/sdk/launch/MoreApp;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/codesphere/sdk/promo/CodespherePromotions {
+	public final fun close (Lcom/codesphere/sdk/launch/Promotion;)V
+	public final fun dismiss (Lcom/codesphere/sdk/launch/Promotion;)V
+	public final fun getCurrent ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun markShown (Lcom/codesphere/sdk/launch/Promotion;)V
+	public final fun open (Landroid/content/Context;Lcom/codesphere/sdk/launch/Promotion;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
