@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (2026-12-23)
+
+- `MoreAppsGrid()`: more apps as icons four in a row, each with its name below on up to two lines; a tap
+  on the icon or the name opens the app. `MoreAppsRow()` and `MoreAppsList()` are unchanged.
+
 ## 0.2.0 (unreleased)
 
 Release-readiness pass before the first Maven Central release. Breaking changes; see Migration below.

@@ -9,7 +9,7 @@ rewrites headers, retries, launch handling, update prompts, accounts, push or an
 | `store.codespherestudio:codesphere-push` | Optional. Firebase Cloud Messaging: token sync, topics, notifications, tap reporting, `POST_NOTIFICATIONS`. |
 | `store.codespherestudio:codesphere-ui` | Optional. Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`. |
 
-Latest release: **0.2.0**. See [CHANGELOG.md](CHANGELOG.md) (0.1.0 apps: read its migration section).
+Latest release: **0.3.0**. See [CHANGELOG.md](CHANGELOG.md) (0.1.0 apps: read its migration section).
 The API it wraps is documented in the console repo (`docs/API.md`).
 
 ## Install
@@ -25,9 +25,9 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("store.codespherestudio:codesphere-core:0.2.0")
-    implementation("store.codespherestudio:codesphere-push:0.2.0") // optional, needs Firebase
-    implementation("store.codespherestudio:codesphere-ui:0.2.0")   // optional
+    implementation("store.codespherestudio:codesphere-core:0.3.0")
+    implementation("store.codespherestudio:codesphere-push:0.3.0") // optional, needs Firebase
+    implementation("store.codespherestudio:codesphere-ui:0.3.0")   // optional
 }
 ```
 
@@ -311,6 +311,7 @@ setContent {
 }
 
 NotificationList(onItemClick = null) // paged, pull to refresh, unread dots, mark all read
+MoreAppsGrid()                       // icons and names, four in a row
 MoreAppsRow()                        // horizontal icons; MoreAppsList() for rows with Get / Open
 
 var profile by remember { mutableStateOf(mapOf<String, Any?>()) }
@@ -338,7 +339,7 @@ own steps (launch, retries, push, queue). Plain `android.util.Log`, no extra lib
 is formatted or logged.
 
 ```
-I Codesphere 0.2.0 debug · https://apps.codespherestudio.store/api/v1/ · install 6f1c… · app 42 · push on
+I Codesphere 0.3.0 debug · https://apps.codespherestudio.store/api/v1/ · install 6f1c… · app 42 · push on
 D ┌─▶ #3 POST https://apps.codespherestudio.store/api/v1/auth/login
   │ X-App-Key: ••••3f9a
   │ Authorization: Bearer cs1_••••Qx2w

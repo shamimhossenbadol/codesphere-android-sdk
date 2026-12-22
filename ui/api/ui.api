@@ -63,6 +63,7 @@ public final class com/codesphere/sdk/ui/ComposableSingletons$UpdateScreensKt {
 }
 
 public final class com/codesphere/sdk/ui/MoreAppsKt {
+	public static final fun MoreAppsGrid (Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/MoreAppsTexts;ZLandroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MoreAppsList (Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/MoreAppsTexts;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun MoreAppsRow (Landroidx/compose/ui/Modifier;Lcom/codesphere/sdk/ui/MoreAppsTexts;ZLandroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;II)V
 }
