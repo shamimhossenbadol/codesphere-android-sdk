@@ -28,6 +28,13 @@ public final class com/codesphere/sdk/ui/ComposableSingletons$CodesphereDialogKt
 	public final fun getLambda$-835733511$ui ()Lkotlin/jvm/functions/Function2;
 }
 
+public final class com/codesphere/sdk/ui/ComposableSingletons$DonationDialogKt {
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$DonationDialogKt;
+	public fun <init> ()V
+	public final fun getLambda$-803923845$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1559154610$ui ()Lkotlin/jvm/functions/Function2;
+}
+
 public final class com/codesphere/sdk/ui/ComposableSingletons$NotificationListKt {
 	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$NotificationListKt;
 	public fun <init> ()V
@@ -42,6 +49,14 @@ public final class com/codesphere/sdk/ui/ComposableSingletons$PromotionDialogKt 
 	public final fun getLambda$2049554641$ui ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$56440040$ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$915598556$ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class com/codesphere/sdk/ui/ComposableSingletons$PromptsKt {
+	public static final field INSTANCE Lcom/codesphere/sdk/ui/ComposableSingletons$PromptsKt;
+	public fun <init> ()V
+	public final fun getLambda$-684788540$ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1164976397$ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1347911947$ui ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class com/codesphere/sdk/ui/ComposableSingletons$SignupFieldsKt {
@@ -106,6 +121,10 @@ public final class com/codesphere/sdk/ui/PromotionTexts {
 	public final fun getClose ()Ljava/lang/String;
 	public final fun getNotNow ()Ljava/lang/String;
 	public final fun getOpen ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/ui/SdkTextKt {
+	public static final fun getLocalCodesphereLanguage ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class com/codesphere/sdk/ui/SignupFieldsKt {

@@ -73,8 +73,9 @@ public fun UpdateGate(
     LaunchedEffect(soft?.latestVersion) {
         snoozed = soft != null && !inPreview && UpdateSnooze.isSnoozed(context, soft.latestVersion)
     }
+    val asksForUpdate = soft != null && !hiddenThisSession && !snoozed
     SoftUpdateDialog(
-        visible = soft != null && !hiddenThisSession && !snoozed,
+        visible = asksForUpdate,
         onUpdate = {
             hiddenThisSession = true
             onUpdate(soft?.storeUrl)
@@ -85,6 +86,7 @@ public fun UpdateGate(
         },
         texts = texts,
     )
+    if (!inPreview) Prompts(enabled = !blocked && !asksForUpdate)
 }
 
 @Composable

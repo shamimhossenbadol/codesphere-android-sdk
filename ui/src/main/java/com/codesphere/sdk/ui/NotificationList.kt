@@ -44,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,10 +133,10 @@ public fun NotificationList(
                 CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
             }
             items.isEmpty() -> Message(
-                text = if (failed) texts.error ?: stringResource(R.string.cs_notifications_error)
-                else texts.empty ?: stringResource(R.string.cs_notifications_empty),
+                text = if (failed) texts.error ?: sdkText(R.array.cs_notifications_error)
+                else texts.empty ?: sdkText(R.array.cs_notifications_empty),
                 failed = failed,
-                action = if (failed) texts.retry ?: stringResource(R.string.cs_retry) else null,
+                action = if (failed) texts.retry ?: sdkText(R.array.cs_retry) else null,
                 onAction = { scope.launch { loading = true; load(more = false) } },
             )
             else -> LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
@@ -152,7 +151,7 @@ public fun NotificationList(
                                 shape = ButtonShape,
                             ) {
                                 Text(
-                                    texts.markAllRead ?: stringResource(R.string.cs_notifications_mark_all),
+                                    texts.markAllRead ?: sdkText(R.array.cs_notifications_mark_all),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -189,7 +188,7 @@ public fun NotificationList(
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                             if (failed) {
                                 TextButton(onClick = { scope.launch { load(more = true) } }, shape = ButtonShape) {
-                                    Text(texts.retry ?: stringResource(R.string.cs_retry))
+                                    Text(texts.retry ?: sdkText(R.array.cs_retry))
                                 }
                             } else {
                                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))

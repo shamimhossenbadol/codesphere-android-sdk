@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,11 +53,11 @@ private fun SoftUpdateContent(onUpdate: () -> Unit, onLater: () -> Unit, texts: 
     val scheme = MaterialTheme.colorScheme
     Staggered(0) { Gem(R.drawable.cs_ic_update, 52.dp) }
     Spacer(Modifier.height(18.dp))
-    Staggered(1) { Pill(texts.badge ?: stringResource(R.string.cs_update_badge)) }
+    Staggered(1) { Pill(texts.badge ?: sdkText(R.array.cs_update_badge)) }
     Spacer(Modifier.height(10.dp))
     Staggered(2) {
         Text(
-            text = texts.softTitle ?: stringResource(R.string.cs_update_soft_title),
+            text = texts.softTitle ?: sdkText(R.array.cs_update_soft_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
@@ -68,7 +67,7 @@ private fun SoftUpdateContent(onUpdate: () -> Unit, onLater: () -> Unit, texts: 
     Spacer(Modifier.height(6.dp))
     Staggered(3) {
         Text(
-            text = texts.softBody ?: stringResource(R.string.cs_update_soft_body),
+            text = texts.softBody ?: sdkText(R.array.cs_update_soft_body),
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
@@ -77,14 +76,14 @@ private fun SoftUpdateContent(onUpdate: () -> Unit, onLater: () -> Unit, texts: 
     Spacer(Modifier.height(24.dp))
     Staggered(4) {
         PressButton(
-            text = texts.update ?: stringResource(R.string.cs_update_now),
+            text = texts.update ?: sdkText(R.array.cs_update_now),
             onClick = onUpdate,
             height = 48.dp,
             icon = R.drawable.cs_ic_update,
         )
     }
     Spacer(Modifier.height(4.dp))
-    Staggered(5) { QuietButton(texts.later ?: stringResource(R.string.cs_update_later), onClick = onLater) }
+    Staggered(5) { QuietButton(texts.later ?: sdkText(R.array.cs_update_later), onClick = onLater) }
 }
 
 @Composable
@@ -111,7 +110,7 @@ public fun ForceUpdateScreen(
                 Spacer(Modifier.height(24.dp))
                 Staggered(1) {
                     Text(
-                        text = texts.forceTitle ?: stringResource(R.string.cs_update_force_title),
+                        text = texts.forceTitle ?: sdkText(R.array.cs_update_force_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
@@ -121,7 +120,7 @@ public fun ForceUpdateScreen(
                 Spacer(Modifier.height(8.dp))
                 Staggered(2) {
                     Text(
-                        text = texts.forceBody ?: stringResource(R.string.cs_update_force_body),
+                        text = texts.forceBody ?: sdkText(R.array.cs_update_force_body),
                         style = MaterialTheme.typography.bodyLarge,
                         color = scheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -130,7 +129,7 @@ public fun ForceUpdateScreen(
                 Spacer(Modifier.height(32.dp))
                 Staggered(3) {
                     PressButton(
-                        text = texts.update ?: stringResource(R.string.cs_update_now),
+                        text = texts.update ?: sdkText(R.array.cs_update_now),
                         onClick = onUpdate,
                         height = 50.dp,
                         icon = R.drawable.cs_ic_update,

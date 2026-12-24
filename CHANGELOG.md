@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (2026-12-24)
+
+- Review prompt: automatic in every app that uses `UpdateGate`, until the user opens the store.
+- Donation page: full screen with a close button, a self-moving slider and tap-to-copy bKash and Nagad
+  numbers. Off until `Codesphere.enableDonation(DonationConfig { ... })`.
+- `Codesphere.prompts`: `showDonation(source)`, `openReview(context)`, `markReviewed()`, `current`, `close()`.
+- SDK screens are in Bangla by default and no longer follow the phone's language. An app with English
+  provides `LocalCodesphereLanguage` in its theme, and every SDK screen uses it.
+- A promotion is no longer offered in a session that already asked for a review or a donation.
+- Apps with their own review or donation prompt: remove it when you update, or users see both.
+
 ## 0.3.0 (2026-12-23)
 
 - `MoreAppsGrid()`: more apps as icons four in a row, each with its name below on up to two lines; a tap

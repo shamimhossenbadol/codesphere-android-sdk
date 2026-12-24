@@ -49,6 +49,8 @@ import com.codesphere.sdk.launch.payloadOrNull
 import com.codesphere.sdk.notifications.CodesphereNotifications
 import com.codesphere.sdk.promo.CodesphereMoreApps
 import com.codesphere.sdk.promo.CodespherePromotions
+import com.codesphere.sdk.prompt.CodespherePrompts
+import com.codesphere.sdk.prompt.DonationConfig
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +80,8 @@ public object Codesphere {
     private val warned = ConcurrentHashMap.newKeySet<String>()
 
     private val dormant: Dormant by lazy { Dormant() }
+
+    private val donation = MutableStateFlow<DonationConfig?>(null)
 
     public val isInitialized: Boolean get() = instance != null
 
@@ -114,6 +118,13 @@ public object Codesphere {
     public val promotions: CodespherePromotions get() = instance?.promotions ?: dormant("promotions").promotions
 
     public val moreApps: CodesphereMoreApps get() = instance?.moreApps ?: dormant("moreApps").moreApps
+
+    public val prompts: CodespherePrompts get() = instance?.prompts ?: dormant.prompts
+
+    @JvmStatic
+    public fun enableDonation(config: DonationConfig) {
+        donation.value = config
+    }
 
     public suspend fun installId(): String = instance?.installId() ?: run {
         warn("installId")
@@ -204,6 +215,7 @@ public object Codesphere {
         val notifications = CodesphereNotifications(engine, queue, launchState, RetryPolicy.None, links, scope)
         val promotions = CodespherePromotions(queue, MemoryKeyValueStore(), storeLinks, launchState, scope, VERSION)
         val moreApps = CodesphereMoreApps(storeLinks, launchState, scope)
+        val prompts = CodespherePrompts(MemoryKeyValueStore(), storeLinks, donation) { _, _ -> }
     }
 
     private class Instance(
@@ -311,6 +323,10 @@ public object Codesphere {
         val promotions = CodespherePromotions(queue, prefs, storeLinks, launch.state, scope, VERSION)
 
         val moreApps = CodesphereMoreApps(storeLinks, launch.state, scope)
+
+        val prompts = CodespherePrompts(prefs, storeLinks, donation, ::track)
+
+        private var isOpenCounted = false
 
         var analyticsEnabled: Boolean
             get() = analyticsOff?.not() ?: config.analyticsEnabledByDefault
@@ -422,6 +438,10 @@ public object Codesphere {
             val observer = object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     scope.launch(serial) {
+                        if (!isOpenCounted) {
+                            isOpenCounted = true
+                            prompts.onAppOpened()
+                        }
                         sessions.onForeground()
                         launch.onForeground()
                     }

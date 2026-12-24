@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -65,7 +64,7 @@ public fun SignupFields(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         fields.forEachIndexed { index, field ->
             val error = serverErrors[field.key]?.takeIf { it.isNotBlank() } ?: problems[field.key]?.let { problemText(it, field) }
-            val label = field.label + if (field.required) "" else " " + stringResource(R.string.cs_field_optional)
+            val label = field.label + if (field.required) "" else " " + sdkText(R.array.cs_field_optional)
             val imeAction = if (index == fields.lastIndex) ImeAction.Done else ImeAction.Next
             when (field.type) {
                 FieldType.TEXT -> TextInput(field, values, onValueChange, label, error, enabled, KeyboardType.Text, imeAction)
@@ -126,9 +125,9 @@ private fun DateInput(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { onValueChange(field.key, formatDate(it)) }
                     open = false
-                }) { Text(stringResource(android.R.string.ok)) }
+                }) { Text(sdkText(R.array.cs_ok)) }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(sdkText(R.array.cs_cancel)) } },
         ) { DatePicker(state = state) }
     }
 }
@@ -223,16 +222,16 @@ private fun errorText(error: String?): (@Composable () -> Unit)? = error?.let { 
 private fun problemText(problem: FieldProblem, field: SignupField): String {
     fun n(v: Double?) = v?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }.orEmpty()
     return when (problem) {
-        FieldProblem.REQUIRED -> stringResource(R.string.cs_field_required)
-        FieldProblem.TOO_SHORT -> stringResource(R.string.cs_field_too_short, n(field.min ?: 1.0))
-        FieldProblem.TOO_LONG -> stringResource(R.string.cs_field_too_long, n(field.max ?: TEXT_MAX.toDouble()))
-        FieldProblem.NOT_A_NUMBER -> stringResource(R.string.cs_field_not_number)
-        FieldProblem.TOO_SMALL -> stringResource(R.string.cs_field_too_small, n(field.min))
-        FieldProblem.TOO_LARGE -> stringResource(R.string.cs_field_too_large, n(field.max))
-        FieldProblem.INVALID_DATE -> stringResource(R.string.cs_field_invalid_date)
-        FieldProblem.INVALID_PHONE -> stringResource(R.string.cs_field_invalid_phone)
-        FieldProblem.NOT_AN_OPTION -> stringResource(R.string.cs_field_choose)
-        FieldProblem.NOT_TRUE_OR_FALSE -> stringResource(R.string.cs_field_required)
+        FieldProblem.REQUIRED -> sdkText(R.array.cs_field_required)
+        FieldProblem.TOO_SHORT -> sdkText(R.array.cs_field_too_short, n(field.min ?: 1.0))
+        FieldProblem.TOO_LONG -> sdkText(R.array.cs_field_too_long, n(field.max ?: TEXT_MAX.toDouble()))
+        FieldProblem.NOT_A_NUMBER -> sdkText(R.array.cs_field_not_number)
+        FieldProblem.TOO_SMALL -> sdkText(R.array.cs_field_too_small, n(field.min))
+        FieldProblem.TOO_LARGE -> sdkText(R.array.cs_field_too_large, n(field.max))
+        FieldProblem.INVALID_DATE -> sdkText(R.array.cs_field_invalid_date)
+        FieldProblem.INVALID_PHONE -> sdkText(R.array.cs_field_invalid_phone)
+        FieldProblem.NOT_AN_OPTION -> sdkText(R.array.cs_field_choose)
+        FieldProblem.NOT_TRUE_OR_FALSE -> sdkText(R.array.cs_field_required)
     }
 }
 

@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -130,8 +129,8 @@ public fun MoreAppsList(
                     )
                     Spacer(Modifier.width(12.dp))
                     GetButton(
-                        text = if (app.installed) texts.open ?: stringResource(R.string.cs_more_apps_open)
-                        else texts.get ?: stringResource(R.string.cs_more_apps_get),
+                        text = if (app.installed) texts.open ?: sdkText(R.array.cs_more_apps_open)
+                        else texts.get ?: sdkText(R.array.cs_more_apps_get),
                         onClick = { open(app) },
                     )
                 }
@@ -143,7 +142,7 @@ public fun MoreAppsList(
 @Composable
 private fun Title(texts: MoreAppsTexts, modifier: Modifier) {
     Text(
-        texts.title ?: stringResource(R.string.cs_more_apps_title),
+        texts.title ?: sdkText(R.array.cs_more_apps_title),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,

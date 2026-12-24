@@ -28,6 +28,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import com.codesphere.sdk.Codesphere
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.launch.LaunchState
 import com.codesphere.sdk.launch.UpdatePolicy
+import com.codesphere.sdk.ui.LocalCodesphereLanguage
 import com.codesphere.sdk.ui.PromotionDialog
 import com.codesphere.sdk.ui.UpdateGate
 import kotlinx.coroutines.launch
@@ -53,29 +55,32 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { SampleTheme { Root() } }
+        setContent {
+            var language by remember { mutableStateOf("english") }
+            SampleTheme(language) { Root(onLanguage = { language = it }) }
+        }
     }
 }
 
 @Composable
-private fun Root() {
+private fun Root(onLanguage: (String) -> Unit) {
     var demo by remember { mutableStateOf<UpdatePolicy?>(null) }
     if (demo != null) {
         UpdateGate(policy = demo!!, snoozeHours = 0, onUpdate = { demo = null }) {
-            Home(onDemo = { demo = it })
+            Home(onLanguage, onDemo = { demo = it })
         }
     } else if (Codesphere.isInitialized) {
         UpdateGate {
-            Home(onDemo = { demo = it })
+            Home(onLanguage, onDemo = { demo = it })
             PromotionDialog()
         }
     } else {
-        Home(onDemo = { demo = it })
+        UpdateGate(policy = UpdatePolicy.None) { Home(onLanguage, onDemo = { demo = it }) }
     }
 }
 
 @Composable
-private fun Home(onDemo: (UpdatePolicy) -> Unit) {
+private fun Home(onLanguage: (String) -> Unit, onDemo: (UpdatePolicy) -> Unit) {
     val scope = rememberCoroutineScope()
     var apiResult by remember { mutableStateOf("—") }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -128,6 +133,13 @@ private fun Home(onDemo: (UpdatePolicy) -> Unit) {
                 PromotionsDemo()
             }
 
+            Text("Prompts and language", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { Codesphere.prompts.showDonation("sample") }) { Text("Donation") }
+                OutlinedButton(onClick = { onLanguage("bangla") }) { Text("বাংলা") }
+                OutlinedButton(onClick = { onLanguage("english") }) { Text("English") }
+            }
+
             Text("Preview the update UI", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { onDemo(UpdatePolicy.preview(force = false, latestVersion = 999)) }) { Text("Soft update") }
@@ -164,7 +176,7 @@ private fun InfoCard(title: String, body: String) {
 }
 
 @Composable
-private fun SampleTheme(content: @Composable () -> Unit) {
+private fun SampleTheme(language: String, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val scheme = when {
@@ -172,5 +184,7 @@ private fun SampleTheme(content: @Composable () -> Unit) {
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    CompositionLocalProvider(LocalCodesphereLanguage provides language) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
 }

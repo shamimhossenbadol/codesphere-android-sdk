@@ -1,6 +1,7 @@
 public final class com/codesphere/sdk/Codesphere {
 	public static final field INSTANCE Lcom/codesphere/sdk/Codesphere;
 	public static final field VERSION Ljava/lang/String;
+	public static final fun enableDonation (Lcom/codesphere/sdk/prompt/DonationConfig;)V
 	public final fun getAnalyticsEnabled ()Z
 	public final fun getApi ()Lcom/codesphere/sdk/api/CodesphereApi;
 	public final fun getAuth ()Lcom/codesphere/sdk/auth/CodesphereAuth;
@@ -8,6 +9,7 @@ public final class com/codesphere/sdk/Codesphere {
 	public final fun getMoreApps ()Lcom/codesphere/sdk/promo/CodesphereMoreApps;
 	public final fun getNotifications ()Lcom/codesphere/sdk/notifications/CodesphereNotifications;
 	public final fun getPromotions ()Lcom/codesphere/sdk/promo/CodespherePromotions;
+	public final fun getPrompts ()Lcom/codesphere/sdk/prompt/CodespherePrompts;
 	public final fun getUpdate ()Lkotlinx/coroutines/flow/StateFlow;
 	public static final fun init (Landroid/content/Context;Lcom/codesphere/sdk/CodesphereConfig;)V
 	public final fun installId (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -487,5 +489,41 @@ public final class com/codesphere/sdk/promo/CodespherePromotions {
 	public final fun getCurrent ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun markShown (Lcom/codesphere/sdk/launch/Promotion;)V
 	public final fun open (Landroid/content/Context;Lcom/codesphere/sdk/launch/Promotion;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/codesphere/sdk/prompt/CodespherePrompts {
+	public final fun close ()V
+	public final fun getCurrent ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getDonation ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun markReviewed ()V
+	public final fun openReview (Landroid/content/Context;)Z
+	public final fun showDonation (Ljava/lang/String;)Z
+	public static synthetic fun showDonation$default (Lcom/codesphere/sdk/prompt/CodespherePrompts;Ljava/lang/String;ILjava/lang/Object;)Z
+}
+
+public final class com/codesphere/sdk/prompt/DonationConfig {
+	public final fun getBkash ()Ljava/lang/String;
+	public final fun getNagad ()Ljava/lang/String;
+}
+
+public final class com/codesphere/sdk/prompt/DonationConfig$Builder {
+	public fun <init> ()V
+	public final fun build ()Lcom/codesphere/sdk/prompt/DonationConfig;
+	public final fun getBkash ()Ljava/lang/String;
+	public final fun getNagad ()Ljava/lang/String;
+	public final fun setBkash (Ljava/lang/String;)V
+	public final fun setNagad (Ljava/lang/String;)V
+}
+
+public final class com/codesphere/sdk/prompt/DonationConfigKt {
+	public static final fun DonationConfig (Lkotlin/jvm/functions/Function1;)Lcom/codesphere/sdk/prompt/DonationConfig;
+}
+
+public final class com/codesphere/sdk/prompt/Prompt : java/lang/Enum {
+	public static final field DONATION Lcom/codesphere/sdk/prompt/Prompt;
+	public static final field REVIEW Lcom/codesphere/sdk/prompt/Prompt;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/codesphere/sdk/prompt/Prompt;
+	public static fun values ()[Lcom/codesphere/sdk/prompt/Prompt;
 }
 

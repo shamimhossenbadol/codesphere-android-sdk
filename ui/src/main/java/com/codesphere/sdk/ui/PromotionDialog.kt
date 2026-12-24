@@ -1,3 +1,5 @@
+@file:OptIn(InternalCodesphereApi::class)
+
 package com.codesphere.sdk.ui
 
 import androidx.compose.foundation.layout.Box
@@ -31,13 +33,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
+import com.codesphere.sdk.InternalCodesphereApi
 import com.codesphere.sdk.launch.Promotion
 import kotlinx.coroutines.launch
 
@@ -55,7 +57,8 @@ public fun PromotionDialog(texts: PromotionTexts = PromotionTexts()) {
     var last by remember { mutableStateOf<Promotion?>(null) }
     val promotion = current ?: last ?: return
     SideEffect { last = promotion }
-    val visible = current?.id == promotion.id
+    val prompt by Codesphere.prompts.current.collectAsStateWithLifecycle()
+    val visible = current?.id == promotion.id && prompt == null && !Codesphere.prompts.hasAsked
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -90,7 +93,7 @@ private fun PromotionContent(
 ) {
     val scheme = MaterialTheme.colorScheme
     val imageUrl = card.imageUrl?.takeIf { it.isNotBlank() }
-    val closeLabel = texts.close ?: stringResource(R.string.cs_promo_close)
+    val closeLabel = texts.close ?: sdkText(R.array.cs_promo_close)
     if (imageUrl != null) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clipToBounds()) {
             RemoteImage(url = imageUrl, size = 420.dp, settle = true, modifier = Modifier.fillMaxSize())
@@ -103,7 +106,7 @@ private fun PromotionContent(
         }
     }
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 16.dp)) {
-        Staggered(1) { Pill(texts.badge ?: stringResource(R.string.cs_promo_badge)) }
+        Staggered(1) { Pill(texts.badge ?: sdkText(R.array.cs_promo_badge)) }
         Spacer(Modifier.height(10.dp))
         Staggered(2) {
             Text(
@@ -132,7 +135,7 @@ private fun PromotionContent(
         Spacer(Modifier.height(24.dp))
         Staggered(4) {
             PressButton(
-                text = card.ctaText?.takeIf { it.isNotBlank() } ?: texts.open ?: stringResource(R.string.cs_promo_open),
+                text = card.ctaText?.takeIf { it.isNotBlank() } ?: texts.open ?: sdkText(R.array.cs_promo_open),
                 onClick = onOpen,
                 height = 48.dp,
                 enabled = enabled,
@@ -140,7 +143,7 @@ private fun PromotionContent(
         }
         Spacer(Modifier.height(4.dp))
         Staggered(5) {
-            QuietButton(texts.notNow ?: stringResource(R.string.cs_promo_not_now), onClick = onNotNow, enabled = enabled)
+            QuietButton(texts.notNow ?: sdkText(R.array.cs_promo_not_now), onClick = onNotNow, enabled = enabled)
         }
     }
 }

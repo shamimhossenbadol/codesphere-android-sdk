@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="cs_update_soft_title">
+        <item>A new version is ready</item>
+        <item>নতুন সংস্করণ এসেছে</item>
+    </string-array>
+    <string-array name="cs_update_soft_body">
+        <item>Update to get the latest features and fixes.</item>
+        <item>নতুন ফিচার ও উন্নতি পেতে অ্যাপটি আপডেট করুন।</item>
+    </string-array>
+    <string-array name="cs_update_force_title">
+        <item>Update required</item>
+        <item>আপডেট প্রয়োজন</item>
+    </string-array>
+    <string-array name="cs_update_force_body">
+        <item>This version is no longer supported. Please update to keep using the app.</item>
+        <item>এই সংস্করণটি আর সমর্থিত নয়। অ্যাপটি ব্যবহার চালিয়ে যেতে আপডেট করুন।</item>
+    </string-array>
+    <string-array name="cs_update_now">
+        <item>Update</item>
+        <item>আপডেট করুন</item>
+    </string-array>
+    <string-array name="cs_update_later">
+        <item>Later</item>
+        <item>পরে</item>
+    </string-array>
+    <string-array name="cs_update_badge">
+        <item>Update available</item>
+        <item>আপডেট এসেছে</item>
+    </string-array>
+    <string-array name="cs_promo_open">
+        <item>Open</item>
+        <item>খুলুন</item>
+    </string-array>
+    <string-array name="cs_promo_not_now">
+        <item>Not now</item>
+        <item>এখন নয়</item>
+    </string-array>
+    <string-array name="cs_promo_badge">
+        <item>Featured</item>
+        <item>বিশেষ</item>
+    </string-array>
+    <string-array name="cs_promo_close">
+        <item>Close</item>
+        <item>বন্ধ করুন</item>
+    </string-array>
+    <string-array name="cs_notifications_mark_all">
+        <item>Mark all as read</item>
+        <item>সব পড়া হয়েছে</item>
+    </string-array>
+    <string-array name="cs_notifications_empty">
+        <item>No notifications yet</item>
+        <item>এখনও কোনো বিজ্ঞপ্তি নেই</item>
+    </string-array>
+    <string-array name="cs_notifications_error">
+        <item>Could not load notifications. Check your connection.</item>
+        <item>বিজ্ঞপ্তি আনা যায়নি। ইন্টারনেট সংযোগ দেখুন।</item>
+    </string-array>
+    <string-array name="cs_retry">
+        <item>Try again</item>
+        <item>আবার চেষ্টা করুন</item>
+    </string-array>
+    <string-array name="cs_more_apps_title">
+        <item>More apps</item>
+        <item>আরও অ্যাপ</item>
+    </string-array>
+    <string-array name="cs_more_apps_get">
+        <item>Get</item>
+        <item>নিন</item>
+    </string-array>
+    <string-array name="cs_more_apps_open">
+        <item>Open</item>
+        <item>খুলুন</item>
+    </string-array>
+    <string-array name="cs_field_optional">
+        <item>(optional)</item>
+        <item>(ঐচ্ছিক)</item>
+    </string-array>
+    <string-array name="cs_field_required">
+        <item>Required</item>
+        <item>আবশ্যক</item>
+    </string-array>
+    <string-array name="cs_field_too_short">
+        <item>At least %1$s characters</item>
+        <item>কমপক্ষে %1$s অক্ষর</item>
+    </string-array>
+    <string-array name="cs_field_too_long">
+        <item>At most %1$s characters</item>
+        <item>সর্বোচ্চ %1$s অক্ষর</item>
+    </string-array>
+    <string-array name="cs_field_not_number">
+        <item>Enter a number</item>
+        <item>একটি সংখ্যা লিখুন</item>
+    </string-array>
+    <string-array name="cs_field_too_small">
+        <item>At least %1$s</item>
+        <item>কমপক্ষে %1$s</item>
+    </string-array>
+    <string-array name="cs_field_too_large">
+        <item>At most %1$s</item>
+        <item>সর্বোচ্চ %1$s</item>
+    </string-array>
+    <string-array name="cs_field_invalid_date">
+        <item>Choose a valid date</item>
+        <item>সঠিক তারিখ বেছে নিন</item>
+    </string-array>
+    <string-array name="cs_field_invalid_phone">
+        <item>Enter a valid phone number</item>
+        <item>সঠিক ফোন নম্বর লিখুন</item>
+    </string-array>
+    <string-array name="cs_field_choose">
+        <item>Choose one</item>
+        <item>একটি বেছে নিন</item>
+    </string-array>
+    <string-array name="cs_digits">
+        <item>0123456789</item>
+        <item>০১২৩৪৫৬৭৮৯</item>
+    </string-array>
+    <string-array name="cs_review_title">
+        <item>How do you like the app?</item>
+        <item>অ্যাপটি কেমন লাগছে?</item>
+    </string-array>
+    <string-array name="cs_review_body">
+        <item>Write a review on Google Play. It helps more people find the app.</item>
+        <item>প্লে স্টোরে আপনার মতামত লিখুন। এতে আরও মানুষ অ্যাপটি খুঁজে পাবেন।</item>
+    </string-array>
+    <string-array name="cs_review_write">
+        <item>Write a review</item>
+        <item>মতামত দিন</item>
+    </string-array>
+    <string-array name="cs_donation_title">
+        <item>Take part in ongoing charity</item>
+        <item>সদকায়ে জারিয়ায় অংশ নিন</item>
+    </string-array>
+    <string-array name="cs_donation_body">
+        <item>This app is a sadaqah jariyah project, and we run it without ads. Your support helps keep it up to date and free of ads.</item>
+        <item>এই অ্যাপটি একটি সদকায়ে জারিয়াহ প্রকল্প। আমরা বিজ্ঞাপন ছাড়াই এই সেবা চালিয়ে যাচ্ছি। আপনার সহযোগিতা অ্যাপটিকে সবসময় হালনাগাদ ও বিজ্ঞাপনমুক্ত রাখতে সাহায্য করবে।</item>
+    </string-array>
+    <string-array name="cs_donation_copy_hint">
+        <item>Tap a number to copy it</item>
+        <item>নম্বরে চাপ দিলে কপি হবে</item>
+    </string-array>
+    <string-array name="cs_donation_copy">
+        <item>Copy the number</item>
+        <item>নম্বর কপি করুন</item>
+    </string-array>
+    <string-array name="cs_donation_copied">
+        <item>Copied</item>
+        <item>কপি হয়েছে</item>
+    </string-array>
+    <string-array name="cs_donation_bkash">
+        <item>bKash (personal)</item>
+        <item>বিকাশ (পার্সোনাল)</item>
+    </string-array>
+    <string-array name="cs_donation_nagad">
+        <item>Nagad (personal)</item>
+        <item>নগদ (পার্সোনাল)</item>
+    </string-array>
+    <string-array name="cs_ok">
+        <item>OK</item>
+        <item>ঠিক আছে</item>
+    </string-array>
+    <string-array name="cs_cancel">
+        <item>Cancel</item>
+        <item>বাতিল</item>
+    </string-array>
+    <string-array name="cs_donation_sources_en">
+        <item>Quran 2:261</item>
+        <item>Quran 34:39</item>
+        <item>Sahih Muslim 1631</item>
+        <item>Sahih Muslim 2588</item>
+        <item>Quran 2:274</item>
+    </string-array>
+    <string-array name="cs_donation_sources_bn">
+        <item>আল-কুরআন ২:২৬১</item>
+        <item>আল-কুরআন ৩৪:৩৯</item>
+        <item>সহীহ মুসলিম - ১৬৩১</item>
+        <item>সহীহ মুসলিম - ২৫৮৮</item>
+        <item>আল-কুরআন ২:২৭৪</item>
+    </string-array>
+    <string-array name="cs_donation_quotes_en">
+        <item>Those who spend their wealth in the way of Allah are like a seed that grows seven ears, with a hundred grains in each ear.</item>
+        <item>Whatever you spend, He will replace it. He is the best of providers.</item>
+        <item>When a person dies, all their deeds end except three: ongoing charity, beneficial knowledge and a righteous child.</item>
+        <item>Charity does not decrease wealth. Allah raises the honour of one who forgives, and raises the rank of one who is humble for His sake.</item>
+        <item>Those who spend their wealth by night and by day, in secret and in public, have their reward with their Lord.</item>
+    </string-array>
+    <string-array name="cs_donation_quotes_bn">
+        <item>যারা আল্লাহর পথে ধন-সম্পদ ব্যয় করে, তাদের উদাহরণ একটি বীজের মতো, যা থেকে সাতটি শীষ জন্মায় এবং প্রতিটি শীষে থাকে ১০০টি করে দানা।</item>
+        <item>তোমরা যা কিছু ব্যয় করবে, তিনি তার প্রতিদান দেবেন। তিনিই শ্রেষ্ঠ রিযিকদাতা।</item>
+        <item>মানুষ যখন মৃত্যুবরণ করে, তখন তিনটি আমল ছাড়া তার সমস্ত আমল বন্ধ হয়ে যায়: সদকায়ে জারিয়া, উপকারী ইলম এবং নেক সন্তান।</item>
+        <item>দান সম্পদকে কমিয়ে দেয় না। যে ব্যক্তি ক্ষমা করে, আল্লাহ তার সম্মান বাড়িয়ে দেন এবং যে আল্লাহর সন্তুষ্টির জন্য বিনয়ী হয়, আল্লাহ তাকে উচ্চ মর্যাদা দান করেন।</item>
+        <item>যারা নিজেদের ধন-সম্পদ রাতে ও দিনে, গোপনে ও প্রকাশ্যে ব্যয় করে, তাদের জন্য তাদের রবের কাছে পুরস্কার রয়েছে।</item>
+    </string-array>
+</resources>
