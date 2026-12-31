@@ -25,19 +25,18 @@ works, and every public method. **Adding the SDK to an app? Read this file first
 | Push notifications | Token, topics, permission, showing the message, opening its link | `push` |
 | Notification list | In-app list, unread count, mark as read | `core`, screen in `ui` |
 | Promotions | One promotion per app open, with shown, clicked and dismissed counts | `core`, dialog in `ui` |
-| More apps | List of your other apps, works offline | `core`, grid, row and list in `ui` |
+| More apps | List of your other apps, works offline | `core`, grid in `ui` |
 | Review prompt | Asks for a Play Store review by itself, until the user opens the store | `core`, screen in `ui` |
 | Donation page | Full-screen page with a slider and payment numbers, only in apps that turn it on | `core`, screen in `ui` |
 | Bangla and English | Every SDK screen is in Bangla, or in English when the app says so | `core`, texts in `ui` |
-| Analytics | Actions you choose to record with `track`, and visit times, sent with the app-open request | `core` |
 | Accounts (optional) | Sign-up, login, profile, password reset, delete account | `core`, form fields in `ui` |
 | Your own API | `Codesphere.api`: headers, login token, errors and safe retries for any endpoint | `core` |
 | Works offline | The last answer from the console is saved on the phone | `core` |
 
 ### What it does not do
 
-- It does not record taps or screens by itself. Only actions the app passes to `Codesphere.track` are sent, plus visit times and two events of its own: `donation_opened` and `review_opened`.
-- It never sends a request per action. Actions wait on the phone and go with the next app open, up to 100 at a time.
+- It does not record what users do in the app: no taps and no screens. Only visits (start and length), notification reads and taps, and promotion views, taps and closes, are reported. The console adds visits into one daily total per app and keeps no record of single visits.
+- It never sends a request per tap. Reports wait on the phone and go with the next app open.
 
 ## Rules
 
@@ -49,7 +48,7 @@ works, and every public method. **Adding the SDK to an app? Read this file first
 6. **Turn donation on only in apps without ads.**
 7. **Set a language only in an app that has English.** Bangla is the default.
 8. **Keep `UpdateGate` inside the app's theme,** around the whole app, once.
-9. **Track only actions you will use,** with `Codesphere.track`. Never put names, emails, phone numbers or typed text in it.
+9. **Do not send user behaviour** to the console by any other route.
 10. **Do not call the server on every tap, page or timer.** Ask only when the user needs something new, and keep the answer on the phone.
 11. **Set `debug = BuildConfig.DEBUG`,** never `true`.
 12. **End every `when` over an SDK type with `else`.** New versions may add values.
@@ -97,9 +96,9 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 }
 
 dependencies {
-    implementation("store.codespherestudio:codesphere-core:0.4.0")
-    implementation("store.codespherestudio:codesphere-ui:0.4.0")   // ready-made screens
-    implementation("store.codespherestudio:codesphere-push:0.4.0") // only with Firebase
+    implementation("store.codespherestudio:codesphere-core:0.5.0")
+    implementation("store.codespherestudio:codesphere-ui:0.5.0")   // ready-made screens
+    implementation("store.codespherestudio:codesphere-push:0.5.0") // only with Firebase
 }
 ```
 
@@ -167,7 +166,7 @@ An app with its own `FirebaseMessagingService` forwards to the SDK instead, see 
 
 | Button | Code |
 | --- | --- |
-| Donate | `Codesphere.prompts.showDonation("menu")` |
+| Donate | `Codesphere.prompts.showDonation()` |
 | Rate the app | `Codesphere.prompts.openReview(context)` |
 | More apps | `MoreAppsGrid()` |
 | Notifications | `NotificationList()` on its own screen, `Codesphere.notifications.unread` for the badge |
@@ -191,7 +190,7 @@ An app with its own `FirebaseMessagingService` forwards to the SDK instead, see 
 2. If the app remembered that the user already rated it, call `Codesphere.prompts.markReviewed()` for them once, so they are not asked again.
 3. Point its donate and rate buttons to the methods in [step 7](#7-the-apps-own-buttons).
 4. Remove the old push library and its receiver or service. Two message services in one app do not work.
-5. Remove the old analytics library if `Codesphere.track` replaces it, and update the Data safety form.
+5. Update the Data safety form.
 6. Keep the user's data: downloads, bookmarks and settings must survive the update.
 
 ## How each feature works
@@ -238,7 +237,6 @@ cached answer. Preview the screens with `UpdateGate(policy = UpdatePolicy.previe
 - Review and donation never show at the same time, or by themselves in the same session.
 - An open is one fresh start of the app. Nothing is asked over an update message, and no promotion is
   shown in a session that already asked something.
-- Records `donation_opened` (with `source`, `automatic` for its own) and `review_opened`, sent with the next launch.
 - Colours and fonts come from your `MaterialTheme`; the slider cards use `tertiaryContainer`.
 
 ### Language
@@ -288,25 +286,6 @@ scope.launch { Codesphere.moreApps.open(context, app) }
 - Click links are followed by the SDK (the console counts the click) and the target opens directly:
   the Play Store app for store links, the browser for others.
 - The More apps list is downloaded only when its version changes.
-
-### Analytics
-
-```kotlin
-Codesphere.track("book_open", mapOf("book_id" to 12, "source" to "home"))
-Codesphere.analyticsEnabled = false // per-install opt-out, saved on the phone
-```
-
-- Events wait in a queue on disk and ride on the next launch call: no extra requests, nothing lost
-  offline or when the app is killed.
-- Foreground sessions are recorded automatically. Coming back within 30 s continues the same session,
-  and a session cut short by the system is still reported (saved every 30 s).
-- Every send carries a `batch_id`; a retried launch never records an event or session twice.
-- Up to 100 events and 20 sessions per launch, 1000 events kept (oldest dropped), events older than
-  7 days dropped. A 413 splits the batch and sends again.
-- `track` checks the console's rules on the phone and returns false (with a log line) on a bad name
-  or prop, instead of the server dropping it silently: snake_case name ≤ 60 chars; ≤ 20 snake_case
-  props; values string ≤ 200 / number / boolean / enum; ≤ 2000 chars as JSON.
-- Event times use the server-corrected clock, so a phone with a wrong date still reports true times.
 
 ### Push
 
@@ -369,7 +348,7 @@ Codesphere.notifications.markAllRead()
 ```
 
 Reads are kept on the phone and sent with the next launch (no extra request); `unread` and the items
-of later pages count them at once. They are sent even when analytics is off.
+of later pages count them at once.
 
 ### Accounts
 
@@ -412,9 +391,14 @@ Codesphere.auth.deleteAccount(password)
 - Email and password length (8–128) are checked on the phone first; 429 is returned at once with
   `retryAfterSeconds` so the UI can say when to try again.
 
-`SignupFields` draws the console's sign-up fields:
+`EmailField` and `PasswordField` draw the login fields with an icon, a clear button and show or hide
+password. `SignupFields` draws the console's sign-up fields in the same style; its icons come from the
+field's type and key (`name`, `gender`, `address`, `city`, `email`):
 
 ```kotlin
+EmailField(email, { email = it }, error = emailError)
+PasswordField(password, { password = it }, isNew = true)   // isNew on sign-up, for password managers
+
 var profile by remember { mutableStateOf(mapOf<String, Any?>()) }
 SignupFields(
     fields = Codesphere.auth.config.value?.signupFields.orEmpty(),
@@ -467,7 +451,7 @@ Rules the client follows from the console contract:
 ### Remote switch
 
 The launch answer may carry `config.sdk { min_version, push, analytics, promotions }`. The console can
-turn push, analytics or promotions off for an app, and an SDK older than `min_version` keeps only the
+turn push, visits (`analytics`) or promotions off for an app, and an SDK older than `min_version` keeps only the
 launch call, the update policy and `Codesphere.api`. The flags are saved with the cached payload, so
 they hold offline. A missing or unreadable block changes nothing.
 
@@ -482,12 +466,10 @@ Methods marked **suspend** run in a coroutine. Flows are `StateFlow`: read them 
 | --- | --- |
 | `init(context, config)` | Starts the SDK. Once, in `Application.onCreate()` |
 | `enableDonation(config)` | Turns the donation page on. Works before `init` |
-| `track(name, props)` | Records an action. Returns false if the name or a value is not allowed |
 | `refresh()` | Asks the console now, for example on pull to refresh |
 | `installId()` | **suspend.** This install's random id |
 | `launch` | Flow of `LaunchState`: `Loading`, `Ready(payload, fromCache, lastError)`, `Failed(error)` |
 | `update` | Flow of `UpdatePolicy`: `None`, `Soft`, `Force` (`latestVersion`, `storeUrl`) |
-| `analyticsEnabled` | Read or set the user's analytics choice, saved on the phone |
 | `isInitialized`, `VERSION` | Whether `init` worked, and the SDK version |
 | `prompts`, `promotions`, `moreApps`, `notifications`, `auth`, `api`, `push` | The parts below |
 
@@ -500,7 +482,6 @@ Methods marked **suspend** run in a coroutine. Flows are `StateFlow`: read them 
 | `retry` | `RetryPolicy.Interactive` | retries of `Codesphere.api` calls |
 | `logger` / `debug` | silent / off | see [Problems and debugging](#problems-and-debugging) |
 | `collectDeviceId` | `true` | send the Android ID (`ANDROID_ID`) with the launch call |
-| `analyticsEnabledByDefault` | `true` | start with analytics off until the user opts in |
 | `linkSchemes` | empty | custom schemes deep links may use (http and https always allowed) |
 | `openWebLinksInBrowser` | `false` | open http(s) links with no in-app match in the browser |
 | `onOpenLink` | none | your router; return true when you handled the link |
@@ -509,7 +490,7 @@ Methods marked **suspend** run in a coroutine. Flows are `StateFlow`: read them 
 
 | Member | What it does |
 | --- | --- |
-| `showDonation(source)` | Opens the donation page. Returns false if donation is off or a prompt is already open |
+| `showDonation()` | Opens the donation page. Returns false if donation is off or a prompt is already open |
 | `openReview(context)` | Opens the app's store page and stops asking for a review |
 | `markReviewed()` | Stops asking for a review, without opening the store |
 | `close()` | Closes the open prompt |
@@ -588,8 +569,8 @@ Methods marked **suspend** run in a coroutine. Flows are `StateFlow`: read them 
 | `UpdateGate(modifier, texts, snoozeHours = 72) { }` | The app, with update screens, review prompt and donation page over it |
 | `PromotionDialog(texts)` | The current promotion |
 | `MoreAppsGrid(modifier, texts, showTitle = true, contentPadding)` | Icons with names, four in a row |
-| `MoreAppsRow(...)`, `MoreAppsList(...)` | A sideways row, or rows with Get and Open |
 | `NotificationList(modifier, texts, contentPadding, onItemClick)` | Paged list, pull to refresh, mark all read. Give it the screen, not a scrolling parent |
+| `EmailField(value, onValueChange, ...)`, `PasswordField(value, onValueChange, ..., isNew)` | Login fields with icons |
 | `SignupFields(fields, values, onValueChange, ...)` | The console's sign-up fields |
 | `SoftUpdateDialog`, `ForceUpdateScreen`, `CodesphereDialog`, `CodesphereMotion` | The pieces and motion, for your own dialogs |
 | `LocalCodesphereLanguage` | The language of every SDK screen, `"bangla"` by default |
@@ -610,7 +591,7 @@ to use the built-in Bangla and English.
 | User signs up, logs in or changes the account | 1 per action |
 | Tapping and moving around the app | 0 |
 
-Tracked actions, visit times, notification reads and taps, and promotion views wait on the phone and go with the next app open. A failed request is retried with growing waits, only while the app is open.
+Visits, notification reads and taps, and promotion views and closes, wait on the phone and go with the next app open. A failed request is retried with growing waits, only while the app is open.
 
 ## Problems and debugging
 
@@ -628,7 +609,7 @@ own steps (launch, retries, push, queue). Plain `android.util.Log`, no extra lib
 is formatted or logged.
 
 ```
-I Codesphere 0.4.0 debug · https://apps.codespherestudio.store/api/v1/ · install 6f1c… · app 42 · push on
+I Codesphere 0.5.0 debug · https://apps.codespherestudio.store/api/v1/ · install 6f1c… · app 42 · push on
 D ┌─▶ #3 POST https://apps.codespherestudio.store/api/v1/auth/login
   │ X-App-Key: ••••3f9a
   │ Authorization: Bearer cs1_••••Qx2w
@@ -662,7 +643,7 @@ What each artifact sends to the Codesphere console (your server), for the Play C
 | Install id (random, per install) | core | every request | none |
 | Android ID | core | launch call | `collectDeviceId = false` |
 | Device model, manufacturer, OS version, app version, locale, time zone | core | every request / launch call | none |
-| App interactions (your `track` events, sessions) | core | with the launch call | `analyticsEnabledByDefault`, `Codesphere.analyticsEnabled` |
+| App interactions (visit start and length) | core | with the launch call | none |
 | Email, password, profile fields | core | only when the user signs up or in | user action |
 | Notification and promotion reads, opens, clicks | core | with the launch call | none |
 | FCM token, notification permission | push | launch call, on change | do not call `enablePush` |
@@ -678,7 +659,6 @@ Google's Firebase documentation; declare it if you add `codesphere-push`.
 - [ ] An optional and a required update both show correctly.
 - [ ] More apps opens the Play Store.
 - [ ] The app opens and works with the internet off.
-- [ ] Tracked actions appear in the console after the next app open, and each one is needed.
 - [ ] The review prompt appears on the 3rd fresh start, and the donation page on the 6th if it is turned on.
 - [ ] SDK screens are in the app's language.
 - [ ] The key is not in Git.

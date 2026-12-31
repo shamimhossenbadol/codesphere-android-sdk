@@ -1,17 +1,8 @@
 package com.codesphere.sample
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codesphere.sdk.Codesphere
@@ -28,6 +18,9 @@ import com.codesphere.sdk.auth.AuthResult
 import com.codesphere.sdk.auth.FieldProblem
 import com.codesphere.sdk.auth.SignupForm
 import com.codesphere.sdk.auth.profileErrors
+import com.codesphere.sdk.ui.EmailField
+import com.codesphere.sdk.ui.PasswordField
+import com.codesphere.sdk.ui.R as SdkR
 import com.codesphere.sdk.ui.SignupFields
 import kotlinx.coroutines.launch
 
@@ -37,7 +30,7 @@ internal fun AccountDemo() {
     val user by Codesphere.auth.user.collectAsStateWithLifecycle()
     val config by Codesphere.auth.config.collectAsStateWithLifecycle()
     var email by remember { mutableStateOf("") }
-    val passwordState = rememberTextFieldState()
+    var password by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var profile by remember { mutableStateOf(mapOf<String, Any?>()) }
     var problems by remember { mutableStateOf(mapOf<String, FieldProblem>()) }
@@ -55,12 +48,13 @@ internal fun AccountDemo() {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Account (mode: ${config?.mode ?: "?"})", style = MaterialTheme.typography.titleMedium)
+    Panel(SdkR.drawable.cs_ic_user, "Account", badge = config?.mode?.name?.lowercase()?.replaceFirstChar(Char::uppercase)) {
         val signedIn = user
         if (signedIn != null) {
-            InfoCardText("Signed in", "${signedIn.email}\nprofile: ${signedIn.profile}\nmissing: ${signedIn.missingFields}")
-            OutlinedButton(onClick = {
+            InfoRow("Email", signedIn.email)
+            signedIn.profile.forEach { (key, value) -> InfoRow(key, value.toString()) }
+            if (signedIn.missingFields.isNotEmpty()) InfoRow("Missing", signedIn.missingFields.joinToString())
+            SoftButton("Log out", Modifier.fillMaxWidth()) {
                 scope.launch {
                     status = when (val r = Codesphere.auth.logOut()) {
                         is ApiResult.Ok -> "Signed out"
@@ -68,17 +62,10 @@ internal fun AccountDemo() {
                         else -> "Signed out"
                     }
                 }
-            }) { Text("Log out") }
+            }
         } else {
-            OutlinedTextField(
-                value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedSecureTextField(
-                state = passwordState,
-                label = { Text("Password") },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            EmailField(email, { email = it })
+            PasswordField(password, { password = it })
             val fields = config?.signupFields.orEmpty()
             SignupFields(
                 fields = fields,
@@ -87,22 +74,16 @@ internal fun AccountDemo() {
                 problems = problems,
                 serverErrors = serverErrors,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { scope.launch { show(Codesphere.auth.logIn(email, passwordState.text.toString(), profile.takeIf { it.isNotEmpty() })) } }) { Text("Log in") }
-                OutlinedButton(onClick = {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SolidButton("Log in", Modifier.weight(1f)) {
+                    scope.launch { show(Codesphere.auth.logIn(email, password, profile.takeIf { it.isNotEmpty() })) }
+                }
+                SoftButton("Sign up", Modifier.weight(1f)) {
                     problems = SignupForm.validate(config?.signupFields.orEmpty(), profile)
-                    if (problems.isEmpty()) scope.launch { show(Codesphere.auth.signUp(email, passwordState.text.toString(), profile)) }
-                }) { Text("Sign up") }
+                    if (problems.isEmpty()) scope.launch { show(Codesphere.auth.signUp(email, password, profile)) }
+                }
             }
         }
-        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun InfoCardText(title: String, body: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Text(body, style = MaterialTheme.typography.bodyMedium)
+        if (status.isNotEmpty()) Note(status)
     }
 }

@@ -14,7 +14,6 @@ public class CodespherePrompts internal constructor(
     private val prefs: KeyValueStore,
     private val links: StoreLinks,
     public val donation: StateFlow<DonationConfig?>,
-    private val track: (name: String, props: Map<String, Any?>) -> Unit,
 ) {
     private val _current = MutableStateFlow<Prompt?>(null)
 
@@ -25,16 +24,12 @@ public class CodespherePrompts internal constructor(
     public var hasAsked: Boolean = false
         private set
 
-    public fun showDonation(source: String = "app"): Boolean {
-        if (donation.value == null || !_current.compareAndSet(null, Prompt.DONATION)) return false
-        track("donation_opened", mapOf("source" to source))
-        return true
-    }
+    public fun showDonation(): Boolean =
+        donation.value != null && _current.compareAndSet(null, Prompt.DONATION)
 
     public fun openReview(context: Context): Boolean {
         markReviewed()
         close()
-        track("review_opened", emptyMap())
         return links.openStore(context, context.packageName)
     }
 
@@ -51,7 +46,7 @@ public class CodespherePrompts internal constructor(
         val opens = (prefs.getString(KEY_OPENS)?.toIntOrNull() ?: 0) + 1
         prefs.putString(KEY_OPENS, opens.toString())
         hasAsked = when (opens % OPENS_PER_ROUND) {
-            0 -> showDonation(source = "automatic")
+            0 -> showDonation()
             OPENS_BEFORE_REVIEW -> prefs.getString(KEY_REVIEWED) == null && _current.compareAndSet(null, Prompt.REVIEW)
             else -> false
         }

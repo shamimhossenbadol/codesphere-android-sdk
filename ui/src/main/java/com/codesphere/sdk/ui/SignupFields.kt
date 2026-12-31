@@ -6,41 +6,45 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -90,18 +94,16 @@ private fun TextInput(
     imeAction: ImeAction,
 ) {
     val max = if (field.type == FieldType.TEXT) minOf(field.max?.toInt() ?: TEXT_MAX, TEXT_MAX) else 40
-    OutlinedTextField(
-        value = values[field.key]?.toString().orEmpty(),
+    val value = values[field.key]?.toString().orEmpty()
+    IconField(
+        value = value,
         onValueChange = { onValueChange(field.key, it.take(max)) },
-        label = { Text(label) },
-        isError = error != null,
-        supportingText = errorText(error),
-        singleLine = true,
+        label = label,
+        icon = fieldIcon(field.key, field.type),
+        error = error,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
-        shape = FieldShape,
-        colors = fieldColors(),
-        modifier = Modifier.fillMaxWidth(),
+        trailing = clearAction(value, enabled) { onValueChange(field.key, "") },
     )
 }
 
@@ -116,7 +118,7 @@ private fun DateInput(
 ) {
     var open by remember { mutableStateOf(false) }
     val current = values[field.key] as? String
-    Picker(current.orEmpty(), label, error, enabled, R.drawable.cs_ic_calendar, onOpen = { open = true })
+    Picker(field, current.orEmpty(), label, error, enabled, onClear = { onValueChange(field.key, null) }, onOpen = { open = true })
     if (open) {
         val state = rememberDatePickerState(initialSelectedDateMillis = current?.let(::parseDate))
         DatePickerDialog(
@@ -142,14 +144,27 @@ private fun ChoiceInput(
     enabled: Boolean,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        Picker((values[field.key] as? String).orEmpty(), label, error, enabled, R.drawable.cs_ic_chevron_down, onOpen = { open = true })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    var width by remember { mutableIntStateOf(0) }
+    val current = (values[field.key] as? String).orEmpty()
+    Box(Modifier.onSizeChanged { width = it.width }) {
+        Picker(field, current, label, error, enabled, onClear = { onValueChange(field.key, null) }, onOpen = { open = true })
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = FieldShape,
+            modifier = Modifier.width(with(LocalDensity.current) { width.toDp() }),
+        ) {
             field.options.forEach { option ->
-                DropdownMenuItem(text = { Text(option) }, onClick = {
-                    onValueChange(field.key, option)
-                    open = false
-                })
+                val selected = option == current
+                DropdownMenuItem(
+                    text = { Text(option, fontWeight = if (selected) FontWeight.SemiBold else null) },
+                    trailingIcon = if (selected) ({ FieldIcon(R.drawable.cs_ic_check) }) else null,
+                    colors = MenuDefaults.itemColors(trailingIconColor = MaterialTheme.colorScheme.primary),
+                    onClick = {
+                        onValueChange(field.key, option)
+                        open = false
+                    },
+                )
             }
         }
     }
@@ -173,10 +188,18 @@ private fun BooleanInput(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .clip(FieldShape)
+                .background(scheme.surfaceContainerLow)
                 .border(1.dp, if (error != null) scheme.error else scheme.outlineVariant, FieldShape)
                 .clickable(enabled = enabled) { onValueChange(field.key, !checked) }
-                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         ) {
+            Icon(
+                painterResource(fieldIcon(field.key, field.type)),
+                contentDescription = null,
+                tint = if (checked) scheme.primary else scheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(14.dp))
             Text(label, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface, modifier = Modifier.weight(1f))
             Switch(checked = checked, onCheckedChange = { onValueChange(field.key, it) }, enabled = enabled)
         }
@@ -196,27 +219,54 @@ private fun BooleanInput(
 }
 
 @Composable
-private fun Picker(value: String, label: String, error: String?, enabled: Boolean, @DrawableRes icon: Int, onOpen: () -> Unit) {
+private fun Picker(
+    field: SignupField,
+    value: String,
+    label: String,
+    error: String?,
+    enabled: Boolean,
+    onClear: () -> Unit,
+    onOpen: () -> Unit,
+) {
+    val clear = clearAction(value, enabled, onClear)
     Box {
-        OutlinedTextField(
+        IconField(
             value = value,
             onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            isError = error != null,
-            supportingText = errorText(error),
-            trailingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
-            shape = FieldShape,
-            colors = fieldColors(),
-            singleLine = true,
+            label = label,
+            icon = fieldIcon(field.key, field.type),
+            error = error,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
+            readOnly = true,
+            trailing = clear ?: { FieldIcon(R.drawable.cs_ic_chevron_down) },
         )
-        Box(Modifier.matchParentSize().clickable(enabled = enabled, onClick = onOpen))
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(end = if (clear != null) 52.dp else 0.dp)
+                .clip(FieldShape)
+                .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onOpen),
+        )
     }
 }
 
-private fun errorText(error: String?): (@Composable () -> Unit)? = error?.let { { Text(it) } }
+@DrawableRes
+internal fun fieldIcon(key: String, type: FieldType): Int = when (type) {
+    FieldType.NUMBER -> R.drawable.cs_ic_hash
+    FieldType.PHONE -> R.drawable.cs_ic_phone
+    FieldType.DATE -> R.drawable.cs_ic_calendar
+    FieldType.BOOLEAN -> R.drawable.cs_ic_toggle
+    FieldType.TEXT, FieldType.CHOICE -> {
+        val words = key.lowercase().split('_', '-')
+        when {
+            words.any { it in PERSON_WORDS } -> R.drawable.cs_ic_user
+            words.any { it in PLACE_WORDS } -> R.drawable.cs_ic_pin
+            words.any { it in MAIL_WORDS } -> R.drawable.cs_ic_mail
+            type == FieldType.CHOICE -> R.drawable.cs_ic_list
+            else -> R.drawable.cs_ic_edit
+        }
+    }
+}
 
 @Composable
 private fun problemText(problem: FieldProblem, field: SignupField): String {
@@ -237,13 +287,9 @@ private fun problemText(problem: FieldProblem, field: SignupField): String {
 
 private const val TEXT_MAX = 500
 
-private val FieldShape = RoundedCornerShape(12.dp)
-
-@Composable
-private fun fieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-    disabledBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-)
+private val PERSON_WORDS = setOf("name", "fullname", "username", "nickname", "gender", "sex")
+private val PLACE_WORDS = setOf("address", "city", "district", "division", "area", "country", "location", "upazila", "thana")
+private val MAIL_WORDS = setOf("email", "mail")
 
 private fun dateFormat() = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
     timeZone = TimeZone.getTimeZone("UTC")

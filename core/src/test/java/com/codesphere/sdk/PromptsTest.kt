@@ -19,7 +19,6 @@ import org.junit.Test
 @OptIn(InternalCodesphereApi::class)
 class PromptsTest {
     private val prefs = MemoryKeyValueStore()
-    private val tracked = mutableListOf<Pair<String, Any?>>()
     private val numbers = DonationConfig { bkash = "01700000000" }
 
     private fun prompts(donation: DonationConfig? = null, store: KeyValueStore = prefs): CodespherePrompts {
@@ -28,7 +27,6 @@ class PromptsTest {
             prefs = store,
             links = StoreLinks(OkHttpClient(), logger, DeepLinks(emptySet(), false, null, logger)),
             donation = MutableStateFlow(donation),
-            track = { name, props -> tracked += name to props["source"] },
         )
     }
 
@@ -40,7 +38,6 @@ class PromptsTest {
         val seen = openApp(12, numbers)
         assertEquals(listOf(null, null, Prompt.REVIEW, null, null, Prompt.DONATION), seen.take(6))
         assertEquals(seen.take(6), seen.drop(6))
-        assertEquals(listOf<Pair<String, Any?>>("donation_opened" to "automatic", "donation_opened" to "automatic"), tracked)
     }
 
     @Test
@@ -58,13 +55,12 @@ class PromptsTest {
     @Test
     fun `a button opens donation without counting as an automatic ask`() {
         val prompts = prompts(numbers)
-        assertTrue(prompts.showDonation("menu"))
+        assertTrue(prompts.showDonation())
         assertEquals(Prompt.DONATION, prompts.current.value)
         assertFalse(prompts.hasAsked)
-        assertFalse(prompts.showDonation("menu"))
+        assertFalse(prompts.showDonation())
         prompts.close()
         assertNull(prompts.current.value)
-        assertEquals(listOf<Pair<String, Any?>>("donation_opened" to "menu"), tracked)
     }
 
     @Test
@@ -80,7 +76,7 @@ class PromptsTest {
         openApp(2)
         val prompts = prompts(numbers).apply { onAppOpened() }
         assertEquals(Prompt.REVIEW, prompts.current.value)
-        assertFalse(prompts.showDonation("menu"))
+        assertFalse(prompts.showDonation())
         assertEquals(Prompt.REVIEW, prompts.current.value)
     }
 

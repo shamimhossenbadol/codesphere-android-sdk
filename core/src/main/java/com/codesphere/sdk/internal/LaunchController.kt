@@ -105,7 +105,6 @@ internal class LaunchController(
 
     private suspend fun runUntilDone() {
         var attempt = 0
-        var splits = 0
         while (scope.isActive) {
             if (archived()) {
                 _state.value = archivedState()
@@ -126,10 +125,6 @@ internal class LaunchController(
                 }
                 is ApiResult.Err -> {
                     val error = result.error
-                    if (error.code == ErrorCode.PAYLOAD_TOO_LARGE && splits++ < MAX_SPLITS && queue?.tooLarge() == true) {
-                        logger.log(CodesphereLogger.Level.INFO, "bootstrap body too large: batch split, sending again", null)
-                        continue
-                    }
                     val retryAfter = error.retryAfterSeconds?.coerceIn(1L, 3_600L)?.times(1_000)
                     val wait = when {
                         error.code == ErrorCode.APP_ARCHIVED -> {
@@ -232,7 +227,6 @@ internal class LaunchController(
         const val RELAUNCH_AFTER_MILLIS: Long = 30 * 60 * 1_000L
         const val ARCHIVED_RECHECK_MILLIS: Long = 60 * 60 * 1_000L
         const val ARCHIVED_JITTER: Double = 0.2
-        const val MAX_SPLITS: Int = 12
 
         fun mergeMoreApps(fresh: JsonObject, cached: JsonObject?): JsonObject {
             val freshMore = fresh["more_apps"] as? JsonObject ?: return fresh

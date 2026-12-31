@@ -4,7 +4,7 @@ import android.app.Activity
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.api.HttpMethod
 import com.codesphere.sdk.api.RetryPolicy
-import com.codesphere.sdk.internal.AnalyticsQueue
+import com.codesphere.sdk.internal.EngagementQueue
 import com.codesphere.sdk.internal.CodesphereJson
 import com.codesphere.sdk.internal.Engagement
 import com.codesphere.sdk.internal.HttpEngine
@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 public class CodesphereNotifications internal constructor(
     private val engine: HttpEngine,
-    private val queue: AnalyticsQueue,
+    private val queue: EngagementQueue,
     launchState: StateFlow<LaunchState>,
     private val retry: RetryPolicy,
     private val links: LinkOpener,

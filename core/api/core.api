@@ -2,7 +2,6 @@ public final class com/codesphere/sdk/Codesphere {
 	public static final field INSTANCE Lcom/codesphere/sdk/Codesphere;
 	public static final field VERSION Ljava/lang/String;
 	public static final fun enableDonation (Lcom/codesphere/sdk/prompt/DonationConfig;)V
-	public final fun getAnalyticsEnabled ()Z
 	public final fun getApi ()Lcom/codesphere/sdk/api/CodesphereApi;
 	public final fun getAuth ()Lcom/codesphere/sdk/auth/CodesphereAuth;
 	public final fun getLaunch ()Lkotlinx/coroutines/flow/StateFlow;
@@ -15,16 +14,11 @@ public final class com/codesphere/sdk/Codesphere {
 	public final fun installId (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun isInitialized ()Z
 	public final fun refresh ()V
-	public final fun setAnalyticsEnabled (Z)V
-	public static final fun track (Ljava/lang/String;)Z
-	public static final fun track (Ljava/lang/String;Ljava/util/Map;)Z
-	public static synthetic fun track$default (Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Z
 }
 
 public final class com/codesphere/sdk/CodesphereConfig {
 	public static final field Companion Lcom/codesphere/sdk/CodesphereConfig$Companion;
 	public static final field DEFAULT_BASE_URL Ljava/lang/String;
-	public final fun getAnalyticsEnabledByDefault ()Z
 	public final fun getApiKey ()Ljava/lang/String;
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getCollectDeviceId ()Z
@@ -40,7 +34,6 @@ public final class com/codesphere/sdk/CodesphereConfig {
 public final class com/codesphere/sdk/CodesphereConfig$Builder {
 	public fun <init> (Ljava/lang/String;)V
 	public final fun build ()Lcom/codesphere/sdk/CodesphereConfig;
-	public final fun getAnalyticsEnabledByDefault ()Z
 	public final fun getApiKey ()Ljava/lang/String;
 	public final fun getBaseUrl ()Ljava/lang/String;
 	public final fun getCollectDeviceId ()Z
@@ -51,7 +44,6 @@ public final class com/codesphere/sdk/CodesphereConfig$Builder {
 	public final fun getOnOpenLink ()Lkotlin/jvm/functions/Function2;
 	public final fun getOpenWebLinksInBrowser ()Z
 	public final fun getRetry ()Lcom/codesphere/sdk/api/RetryPolicy;
-	public final fun setAnalyticsEnabledByDefault (Z)V
 	public final fun setBaseUrl (Ljava/lang/String;)V
 	public final fun setCollectDeviceId (Z)V
 	public final fun setDebug (Z)V
@@ -497,8 +489,7 @@ public final class com/codesphere/sdk/prompt/CodespherePrompts {
 	public final fun getDonation ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun markReviewed ()V
 	public final fun openReview (Landroid/content/Context;)Z
-	public final fun showDonation (Ljava/lang/String;)Z
-	public static synthetic fun showDonation$default (Lcom/codesphere/sdk/prompt/CodespherePrompts;Ljava/lang/String;ILjava/lang/Object;)Z
+	public final fun showDonation ()Z
 }
 
 public final class com/codesphere/sdk/prompt/DonationConfig {

@@ -4,14 +4,13 @@ import com.codesphere.sdk.api.ApiError
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.api.ErrorCode
 import com.codesphere.sdk.api.ResponseMeta
-import com.codesphere.sdk.internal.AnalyticsQueue
+import com.codesphere.sdk.internal.CodesphereJson
 import com.codesphere.sdk.internal.DeviceInfo.Companion.text
-import com.codesphere.sdk.internal.EventFactory
+import com.codesphere.sdk.internal.EngagementQueue
 import com.codesphere.sdk.internal.Iso8601
 import com.codesphere.sdk.internal.KeyValueStore
 import com.codesphere.sdk.internal.LaunchController
 import com.codesphere.sdk.internal.PayloadStore
-import com.codesphere.sdk.internal.QueuedEvent
 import com.codesphere.sdk.internal.QueuedSession
 import com.codesphere.sdk.internal.SessionTracker
 import com.codesphere.sdk.launch.LaunchState
@@ -20,20 +19,18 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class AnalyticsTest {
+class EngagementQueueTest {
     private class MemoryStore(var json: String? = null) : PayloadStore {
         var writes = 0
         override fun read() = json
@@ -56,50 +53,9 @@ class AnalyticsTest {
     private fun newId() = "00000000-0000-4000-8000-%012d".format(++ids)
 
     private fun TestScope.queue(store: MemoryStore = MemoryStore()) =
-        AnalyticsQueue(store, backgroundScope, { now }, CodesphereLogger.Silent, ::newId)
+        EngagementQueue(store, backgroundScope, CodesphereLogger.Silent, ::newId)
 
-    private fun event(n: Int, at: Long = now) = QueuedEvent("e_$n", Iso8601.format(at))
-
-    @Test
-    fun `valid event keeps typed props and skips nulls`() {
-        val r = EventFactory.create("book_open", mapOf("book_id" to 12, "title" to "Riyad", "offline" to true, "rating" to 4.5, "gone" to null), now)
-        val e = (r as EventFactory.Result.Ok).event
-        assertEquals("book_open", e.name)
-        assertEquals("2026-12-07T10:00:00.000Z", e.at)
-        assertEquals("""{"book_id":12,"title":"Riyad","offline":true,"rating":4.5}""", e.props.toString())
-    }
-
-    @Test
-    fun `event rules match the console`() {
-        fun bad(name: String, props: Map<String, Any?> = emptyMap()) =
-            EventFactory.create(name, props, now) is EventFactory.Result.Invalid
-        assertTrue(bad("BookOpen"))
-        assertTrue(bad("1st"))
-        assertTrue(bad("a".repeat(61)))
-        assertFalse(bad("a".repeat(60)))
-        assertTrue(bad("ok", mapOf("Bad-Key" to 1)))
-        assertTrue(bad("ok", mapOf("k" to "x".repeat(201))))
-        assertTrue(bad("ok", (1..21).associate { "k$it" to it }))
-        assertTrue(bad("ok", mapOf("k" to listOf(1))))
-        assertTrue(bad("ok", mapOf("k" to Double.NaN)))
-        assertTrue(bad("ok", (1..11).associate { "key_$it" to "y".repeat(190) }))
-    }
-
-    @Test
-    fun `batch keeps its id and items across retries until delivered`() = runTest {
-        val q = queue()
-        q.addEvent(event(1))
-        val first = q.prepare()
-        q.addEvent(event(2))
-        val retry = q.prepare()
-        assertEquals(first, retry)
-        assertEquals(1, retry["events"]!!.jsonArray.size)
-
-        q.delivered()
-        val next = q.prepare()
-        assertNotEquals(first["batch_id"], next["batch_id"])
-        assertEquals("e_2", next["events"]!!.jsonArray.single().let { (it as JsonObject)["name"]!!.jsonPrimitive.content })
-    }
+    private fun JsonObject.ids(key: String) = this[key]?.jsonArray?.map { it.jsonPrimitive.long }
 
     @Test
     fun `empty queue adds nothing to the body`() = runTest {
@@ -107,76 +63,45 @@ class AnalyticsTest {
     }
 
     @Test
-    fun `at most 100 events and 20 sessions per batch`() = runTest {
-        val q = queue()
-        repeat(150) { q.addEvent(event(it)) }
-        repeat(25) { q.addSession(QueuedSession(newId(), Iso8601.format(now), 10)) }
-        val body = q.prepare()
-        assertEquals(100, body["events"]!!.jsonArray.size)
-        assertEquals(20, (body["sessions"] as JsonArray).size)
-        q.delivered()
-        assertEquals(50, q.prepare()["events"]!!.jsonArray.size)
-    }
-
-    @Test
-    fun `keeps at most 1000 events, dropping the oldest`() = runTest {
-        val q = queue()
-        repeat(1_005) { q.addEvent(event(it)) }
-        assertEquals(1_000, q.size)
-        val firstName = (q.prepare()["events"]!!.jsonArray.first() as JsonObject)["name"]!!.jsonPrimitive.content
-        assertEquals("e_5", firstName)
-    }
-
-    @Test
-    fun `events older than 7 days are dropped`() = runTest {
-        val q = queue()
-        q.addEvent(event(1, at = now - AnalyticsQueue.MAX_EVENT_AGE_MILLIS - 1))
-        assertEquals(JsonObject(emptyMap()), q.prepare())
-        assertEquals(0, q.size)
-    }
-
-    @Test
-    fun `413 splits the batch with a new id and returns the rest to the queue`() = runTest {
-        val q = queue()
-        repeat(8) { q.addEvent(event(it)) }
-        val first = q.prepare()
-        assertTrue(q.tooLarge())
-        val half = q.prepare()
-        assertNotEquals(first["batch_id"], half["batch_id"])
-        assertEquals(4, half["events"]!!.jsonArray.size)
-        q.delivered()
-        assertEquals(4, q.prepare()["events"]!!.jsonArray.size)
-    }
-
-    @Test
-    fun `413 on a single item drops it`() = runTest {
-        val q = queue()
-        q.addEvent(event(1))
-        q.prepare()
-        assertTrue(q.tooLarge())
-        assertEquals(JsonObject(emptyMap()), q.prepare())
-        assertFalse(q.tooLarge())
-    }
-
-    @Test
     fun `survives a restart, in-flight batch included`() = runTest {
         val store = MemoryStore()
         val q = queue(store)
-        q.addEvent(event(1))
+        q.addOpened(1)
         val batch = q.prepare()
-        q.addEvent(event(2))
+        q.addOpened(2)
         q.flush()
 
         val reloaded = queue(store)
         assertEquals(batch, reloaded.prepare())
-        assertEquals(2, reloaded.size)
+        reloaded.delivered()
+        assertEquals(listOf(2L), reloaded.prepare().ids("notifications_opened"))
+    }
+
+    @Test
+    fun `events saved by an older sdk are dropped, visits and taps are kept`() = runTest {
+        val event = """{"name":"book_open","at":"2026-12-07T09:00:00.000Z"}"""
+        val visit = """{"id":"s","started_at":"2026-12-07T09:00:00.000Z","duration_seconds":9}"""
+        val q = queue(
+            MemoryStore(
+                """{"pendingEvents":[$event],"pendingSessions":[$visit],"pendingEngagement":{"opened":[8]},
+                    "batch":{"id":"b1","events":[$event],"sessions":[$visit],"engagement":{"opened":[7]}}}""",
+            ),
+        )
+        val body = q.prepare()
+        assertEquals(setOf("batch_id", "sessions", "notifications_opened"), body.keys)
+        assertEquals(listOf(7L), body.ids("notifications_opened"))
+        q.delivered()
+        assertEquals(listOf(8L), q.prepare().ids("notifications_opened"))
+
+        val onlyEvents = queue(MemoryStore("""{"batch":{"id":"b2","events":[$event]}}"""))
+        assertEquals(JsonObject(emptyMap()), onlyEvents.prepare())
     }
 
     @Test
     fun `writes are debounced`() = runTest {
         val store = MemoryStore()
         val q = queue(store)
-        repeat(50) { q.addEvent(event(it)) }
+        repeat(50) { q.addOpened(it + 1L) }
         assertEquals(0, store.writes)
         advanceTimeBy(600)
         runCurrent()
@@ -185,15 +110,16 @@ class AnalyticsTest {
 
     @Test
     fun `unreadable queue file starts empty`() = runTest {
-        assertEquals(0, queue(MemoryStore("{not json")).size)
+        assertEquals(JsonObject(emptyMap()), queue(MemoryStore("{not json")).prepare())
     }
 
     private class Clock(var t: Long)
 
-    private fun TestScope.tracker(q: AnalyticsQueue, prefs: KeyValueStore, clock: Clock, enabled: () -> Boolean = { true }) =
+    private fun TestScope.tracker(q: EngagementQueue, prefs: KeyValueStore, clock: Clock, enabled: () -> Boolean = { true }) =
         SessionTracker(prefs, q, backgroundScope, { clock.t }, enabled, ::newId)
 
-    private fun sessions(q: AnalyticsQueue) = q.snapshot().let { it.pendingSessions + (it.batch?.sessions ?: emptyList()) }
+    private fun sessions(q: EngagementQueue) =
+        q.prepare()["sessions"]?.jsonArray.orEmpty().map { CodesphereJson.decodeFromJsonElement(QueuedSession.serializer(), it) }
 
     @Test
     fun `foreground to background then away records one session`() = runTest {
@@ -249,7 +175,7 @@ class AnalyticsTest {
     }
 
     @Test
-    fun `sessions under a second and with analytics off are not recorded`() = runTest {
+    fun `sessions under a second and with visits switched off are not recorded`() = runTest {
         val q = queue()
         val clock = Clock(now)
         val short = tracker(q, MemoryPrefs(), clock)
@@ -271,17 +197,38 @@ class AnalyticsTest {
         off.onBackground()
     }
 
-    private val payload = buildJsonObject { }
+    @Test
+    fun `at most 20 visits per batch, and 100 kept`() = runTest {
+        val q = queue()
+        repeat(105) { q.addSession(QueuedSession("s$it", Iso8601.format(now), 10)) }
+        assertEquals("s5", sessions(q).first().id)
+        assertEquals(20, sessions(q).size)
+        q.delivered()
+        assertEquals("s25", sessions(q).first().id)
+    }
+
+    @Test
+    fun `switching visits off keeps reads and taps and the batch id`() = runTest {
+        val q = queue()
+        q.addSession(QueuedSession("s", Iso8601.format(now), 10))
+        q.addOpened(3)
+        val first = q.prepare()
+        q.clearSessions()
+        val after = q.prepare()
+        assertEquals(first["batch_id"], after["batch_id"])
+        assertNull(after["sessions"])
+        assertEquals(listOf(3L), after.ids("notifications_opened"))
+    }
 
     @Test
     fun `launch sends the batch, retries with the same id and clears it on success`() = runTest {
         val q = queue()
-        q.addEvent(event(1))
+        q.addOpened(1)
         val bodies = mutableListOf<JsonObject>()
         val replies = ArrayDeque<ApiResult<JsonObject>>(
             listOf(
                 ApiResult.Err(ApiError(ErrorCode.NETWORK, "network", "x", 0)),
-                ApiResult.Ok(payload, ResponseMeta("r", null)),
+                ApiResult.Ok(JsonObject(emptyMap()), ResponseMeta("r", null)),
             ),
         )
         val launch = LaunchController(
@@ -299,40 +246,9 @@ class AnalyticsTest {
         runCurrent()
 
         assertEquals(2, bodies.size)
-        assertEquals(bodies[0]["batch_id"], bodies[1]["batch_id"])
-        assertEquals(bodies[0]["events"], bodies[1]["events"])
+        assertEquals(bodies[0], bodies[1])
         assertTrue(launch.state.value is LaunchState.Ready)
         assertEquals(JsonObject(emptyMap()), q.prepare())
-    }
-
-    @Test
-    fun `launch splits on 413 and sends again at once`() = runTest {
-        val q = queue()
-        repeat(10) { q.addEvent(event(it)) }
-        val bodies = mutableListOf<JsonObject>()
-        val replies = ArrayDeque<ApiResult<JsonObject>>(
-            listOf(
-                ApiResult.Err(ApiError(ErrorCode.PAYLOAD_TOO_LARGE, "payload_too_large", "x", 413)),
-                ApiResult.Ok(payload, ResponseMeta("r", null)),
-            ),
-        )
-        val launch = LaunchController(
-            scope = backgroundScope,
-            call = { bodies += it; replies.removeFirst() },
-            requestBody = { JsonObject(emptyMap()) },
-            payloadStore = MemoryStore(),
-            currentVersion = { 1 },
-            logger = CodesphereLogger.Silent,
-            queue = q,
-        )
-        launch.start()
-        launch.onForeground()
-        runCurrent()
-
-        assertEquals(2, bodies.size)
-        assertEquals(10, bodies[0]["events"]!!.jsonArray.size)
-        assertEquals(5, bodies[1]["events"]!!.jsonArray.size)
-        assertEquals(5, q.size)
     }
 
     @Test

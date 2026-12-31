@@ -22,10 +22,9 @@ import com.codesphere.sdk.api.CodesphereApi
 import com.codesphere.sdk.api.HttpMethod
 import com.codesphere.sdk.api.RetryPolicy
 import com.codesphere.sdk.auth.CodesphereAuth
-import com.codesphere.sdk.internal.AnalyticsQueue
 import com.codesphere.sdk.internal.DeepLinks
 import com.codesphere.sdk.internal.DeviceInfo
-import com.codesphere.sdk.internal.EventFactory
+import com.codesphere.sdk.internal.EngagementQueue
 import com.codesphere.sdk.internal.Features
 import com.codesphere.sdk.internal.FileKeyValueStore
 import com.codesphere.sdk.internal.FilePayloadStore
@@ -135,20 +134,6 @@ public object Codesphere {
         instance?.launch?.refresh() ?: warn("refresh")
     }
 
-    @JvmStatic
-    @JvmOverloads
-    public fun track(name: String, props: Map<String, Any?> = emptyMap()): Boolean {
-        val current = instance ?: return false.also { warn("track") }
-        return current.guard("track", false) { current.track(name, props) }
-    }
-
-    public var analyticsEnabled: Boolean
-        get() = instance?.analyticsEnabled ?: false
-        set(value) {
-            val current = instance ?: return warn("analyticsEnabled")
-            current.guard("analyticsEnabled", Unit) { current.analyticsEnabled = value }
-        }
-
     @InternalCodesphereApi
     public val host: CodesphereHost? get() = instance
 
@@ -199,7 +184,7 @@ public object Codesphere {
             logger = logger,
             refuse = { ApiError.notInitialized },
         )
-        private val queue = AnalyticsQueue(MemoryPayloadStore(), scope, System::currentTimeMillis, logger)
+        private val queue = EngagementQueue(MemoryPayloadStore(), scope, logger)
         private val links = DeepLinks(emptySet(), false, null, logger)
         private val storeLinks = StoreLinks(client, logger, links)
         private val controller = LaunchController(
@@ -215,7 +200,7 @@ public object Codesphere {
         val notifications = CodesphereNotifications(engine, queue, launchState, RetryPolicy.None, links, scope)
         val promotions = CodespherePromotions(queue, MemoryKeyValueStore(), storeLinks, launchState, scope, VERSION)
         val moreApps = CodesphereMoreApps(storeLinks, launchState, scope)
-        val prompts = CodespherePrompts(MemoryKeyValueStore(), storeLinks, donation) { _, _ -> }
+        val prompts = CodespherePrompts(MemoryKeyValueStore(), storeLinks, donation)
     }
 
     private class Instance(
@@ -235,13 +220,9 @@ public object Codesphere {
         private val device = DeviceInfo(context, prefs, config.collectDeviceId)
         private val tokens = TokenStore(prefs, KeystoreCipher(), logger)
         private val clock = ServerClock()
-        private val queue = AnalyticsQueue(FilePayloadStore(files.file("queue.json")), scope, clock::now, logger)
+        private val queue = EngagementQueue(FilePayloadStore(files.file("queue.json")), scope, logger)
         private val extensions = CopyOnWriteArrayList<CodesphereExtension>()
-
-        @Volatile
-        private var analyticsOff: Boolean? = null
-
-        private val sessions = SessionTracker(prefs, queue, scope, clock::now, isEnabled = { analyticsEnabled && features.analytics })
+        private val sessions = SessionTracker(prefs, queue, scope, clock::now, isEnabled = { features.analytics })
 
         private val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
@@ -276,15 +257,13 @@ public object Codesphere {
                 val now = features
                 attached = !now.outdated
                 if (!attached) return JsonObject(emptyMap())
-                if (!now.analytics || !analyticsEnabled) queue.clearAnalytics()
+                if (!now.analytics) queue.clearSessions()
                 return queue.prepare()
             }
 
             override fun delivered() {
                 if (attached) queue.delivered()
             }
-
-            override fun tooLarge(): Boolean = attached && queue.tooLarge()
         }
 
         val launch: LaunchController = LaunchController(
@@ -324,42 +303,11 @@ public object Codesphere {
 
         val moreApps = CodesphereMoreApps(storeLinks, launch.state, scope)
 
-        val prompts = CodespherePrompts(prefs, storeLinks, donation, ::track)
+        val prompts = CodespherePrompts(prefs, storeLinks, donation)
 
         private var isOpenCounted = false
 
-        var analyticsEnabled: Boolean
-            get() = analyticsOff?.not() ?: config.analyticsEnabledByDefault
-            set(value) {
-                analyticsOff = !value
-                scope.launch(serial) {
-                    prefs.putString(KEY_ANALYTICS, if (value) "1" else "0")
-                    if (!value) {
-                        queue.clearAnalytics()
-                        queue.flush()
-                    }
-                }
-            }
-
         suspend fun installId(): String = withContext(serial) { device.installId }
-
-        fun track(name: String, props: Map<String, Any?>): Boolean {
-            if (!analyticsEnabled) return false
-            if (!features.analytics) {
-                logger.log(CodesphereLogger.Level.DEBUG, "track ignored: analytics is turned off for this SDK version", null)
-                return false
-            }
-            return when (val result = EventFactory.create(name, props, clock.now())) {
-                is EventFactory.Result.Ok -> {
-                    queue.addEvent(result.event)
-                    true
-                }
-                is EventFactory.Result.Invalid -> {
-                    logger.log(CodesphereLogger.Level.WARN, "track ignored: ${result.reason}", null)
-                    false
-                }
-            }
-        }
 
         private fun deviceBody(): JsonObject {
             val extra = if (features.push) {
@@ -396,9 +344,7 @@ public object Codesphere {
             scope.launch(serial) {
                 prefs.warm()
                 device.warm()
-                if (analyticsOff == null) analyticsOff = prefs.getString(KEY_ANALYTICS)?.let { it == "0" } ?: !config.analyticsEnabledByDefault
                 queue.load()
-                if (!analyticsEnabled) queue.clearAnalytics()
                 tokens.load()
                 sessions.recover()
                 if (config.debug) {
@@ -463,10 +409,6 @@ public object Codesphere {
 
         private fun normalize(url: String) = url.trim().let { if (it.endsWith("/")) it else "$it/" }.toHttpUrlOrNull()
             ?: throw IllegalArgumentException("Codesphere: baseUrl is not a valid URL: $url")
-
-        private companion object {
-            const val KEY_ANALYTICS = "analytics_enabled"
-        }
     }
 
     private inline fun <T> CodesphereHost.guard(what: String, fallback: T, block: () -> T): T = try {

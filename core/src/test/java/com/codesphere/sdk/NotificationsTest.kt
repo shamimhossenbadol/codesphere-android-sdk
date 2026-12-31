@@ -2,15 +2,13 @@ package com.codesphere.sdk
 
 import com.codesphere.sdk.api.ApiResult
 import com.codesphere.sdk.api.RetryPolicy
-import com.codesphere.sdk.internal.AnalyticsQueue
 import com.codesphere.sdk.internal.Engagement
+import com.codesphere.sdk.internal.EngagementQueue
 import com.codesphere.sdk.internal.HttpEngine
-import com.codesphere.sdk.internal.Iso8601
 import com.codesphere.sdk.internal.KeyValueStore
 import com.codesphere.sdk.internal.LaunchController
 import com.codesphere.sdk.internal.LinkOpener
 import com.codesphere.sdk.internal.PayloadStore
-import com.codesphere.sdk.internal.QueuedEvent
 import com.codesphere.sdk.internal.ServerClock
 import com.codesphere.sdk.notifications.CodesphereNotifications
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,13 +26,11 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationsTest {
@@ -55,7 +51,6 @@ class NotificationsTest {
         }
     }
 
-    private val now = Iso8601.parse("2026-12-07T10:00:00.000Z")!!
     private var ids = 0
     private fun newId() = "00000000-0000-4000-8000-%012d".format(++ids)
 
@@ -77,9 +72,7 @@ class NotificationsTest {
         ServerClock(), CodesphereLogger.Silent, sleep = {},
     )
 
-    private fun TestScope.queue() = AnalyticsQueue(MemoryStore(), backgroundScope, { now }, CodesphereLogger.Silent, ::newId)
-
-    private fun event(name: String) = QueuedEvent(name, "2026-12-07T09:00:00.000Z")
+    private fun TestScope.queue() = EngagementQueue(MemoryStore(), backgroundScope, CodesphereLogger.Silent, ::newId)
 
     @Test
     fun `reads and taps ride on the launch under the batch id and are forgotten after a 2xx`() = runTest {
@@ -93,7 +86,6 @@ class NotificationsTest {
         assertEquals(listOf(31L, 30L), body["notifications_read"]!!.jsonArray.map { it.jsonPrimitive.long })
         assertEquals(listOf(32L), body["notifications_opened"]!!.jsonArray.map { it.jsonPrimitive.long })
         assertEquals(listOf(4L), body["promotions_shown"]!!.jsonArray.map { it.jsonPrimitive.long })
-        assertNull(body["events"])
 
         q.addRead(listOf(29))
         assertEquals(body, q.prepare())
@@ -122,40 +114,6 @@ class NotificationsTest {
         body = q.prepare()
         assertEquals(true, body["notifications_read_all"]!!.jsonPrimitive.content.toBoolean())
         assertNull(body["notifications_read"])
-    }
-
-    @Test
-    fun `turning analytics off keeps engagement and its batch id`() = runTest {
-        val q = queue()
-        q.addEvent(event("book_open"))
-        q.addRead(listOf(3))
-        val first = q.prepare()
-        assertEquals(1, first["events"]!!.jsonArray.size)
-
-        q.clearAnalytics()
-        val after = q.prepare()
-        assertEquals(first["batch_id"], after["batch_id"])
-        assertNull(after["events"])
-        assertEquals(listOf(3L), after["notifications_read"]!!.jsonArray.map { it.jsonPrimitive.long })
-
-        q.delivered()
-        q.addEvent(event("book_open"))
-        q.prepare()
-        q.clearAnalytics()
-        assertEquals(JsonObject(emptyMap()), q.prepare())
-    }
-
-    @Test
-    fun `a 413 never drops engagement`() = runTest {
-        val q = queue()
-        q.addEvent(event("huge"))
-        q.addOpened(9)
-        q.prepare()
-        assertTrue(q.tooLarge())
-        val body = q.prepare()
-        assertNull(body["events"])
-        assertEquals(listOf(9L), body["notifications_opened"]!!.jsonArray.map { it.jsonPrimitive.long })
-        assertFalse(q.tooLarge())
     }
 
     private inner class Inbox(scope: TestScope) {

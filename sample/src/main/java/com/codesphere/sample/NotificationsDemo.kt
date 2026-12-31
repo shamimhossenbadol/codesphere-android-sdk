@@ -7,11 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +30,7 @@ import com.codesphere.sdk.notifications.NotificationItem
 import com.codesphere.sdk.push.push
 import com.codesphere.sdk.ui.CodesphereDialog
 import com.codesphere.sdk.ui.NotificationList
-import androidx.compose.foundation.layout.height
+import com.codesphere.sdk.ui.R as SdkR
 import kotlinx.coroutines.launch
 
 @Composable
@@ -66,27 +65,23 @@ internal fun NotificationsDemo() {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Notifications ($unread unread)", style = MaterialTheme.typography.titleMedium)
-        Text(
-            buildString {
-                append(if (Codesphere.push.isAvailable) "Push on" else "Push off (no google-services.json)")
-                append(" · ").append(if (enabled) "allowed" else "not allowed")
-                token?.let { append(" · token ").append(it.take(12)).append('…') }
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (Codesphere.push.needsPermission && activity != null) {
-                Button(onClick = { scope.launch { Codesphere.push.requestPermission(activity) } }) { Text("Allow") }
+    Panel(SdkR.drawable.cs_ic_bell, "Notifications", badge = "$unread unread") {
+        InfoRow("Push", if (Codesphere.push.isAvailable) "Ready" else "No google-services.json")
+        InfoRow("Permission", if (enabled) "Allowed" else "Not allowed")
+        InfoRow("Token", token?.let { "${it.take(12)}…" } ?: "None yet")
+        if (Codesphere.push.needsPermission && activity != null) {
+            SolidButton("Allow notifications", Modifier.fillMaxWidth()) {
+                scope.launch { Codesphere.push.requestPermission(activity) }
             }
-            Button(onClick = { load(more = false) }) { Text("Load list") }
-            OutlinedButton(onClick = { showList = true }) { Text("Ready-made list") }
-            OutlinedButton(onClick = {
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SolidButton("Load list", Modifier.weight(1f)) { load(more = false) }
+            SoftButton("Mark all read", Modifier.weight(1f)) {
                 Codesphere.notifications.markAllRead()
                 items.forEach { readHere[it.id] = true }
-            }) { Text("Mark all read") }
+            }
         }
+        ActionRow(SdkR.drawable.cs_ic_list, "Ready-made list", "The SDK's own notification screen") { showList = true }
         items.forEach { item ->
             Column(
                 Modifier
@@ -106,7 +101,7 @@ internal fun NotificationsDemo() {
             }
             HorizontalDivider()
         }
-        if (nextBefore != null) OutlinedButton(onClick = { load(more = true) }) { Text("More") }
-        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
+        if (nextBefore != null) SoftButton("Load more", Modifier.fillMaxWidth()) { load(more = true) }
+        if (status.isNotEmpty()) Note(status)
     }
 }

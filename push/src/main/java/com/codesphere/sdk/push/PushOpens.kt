@@ -54,13 +54,21 @@ internal class PushOpens(
     private val onOpened: (Long) -> Unit,
 ) {
     private val lock = Any()
+    private val countedEarly = mutableSetOf<String>()
+
+    fun countEarly(extra: (String) -> String?) {
+        val open = PushOpen.fromFcmIntent(extra) ?: return
+        if (record(open)) synchronized(lock) { countedEarly += open.key }
+    }
+
+    fun claim(open: PushOpen): Boolean = synchronized(lock) { countedEarly.remove(open.key) } || record(open)
 
     fun handle(activity: Activity, intent: Intent?): Boolean {
         intent ?: return false
         val open = runCatching { PushOpen.fromFcmIntent { intent.getStringExtra(it) } }.getOrNull() ?: return false
         intent.removeExtra(PushOpen.EXTRA_ID)
         intent.removeExtra(PushOpen.EXTRA_LINK)
-        if (!record(open)) return false
+        if (!claim(open)) return false
         open.deepLink?.let { openLink(activity, it) }
         return true
     }

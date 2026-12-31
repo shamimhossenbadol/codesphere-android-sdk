@@ -12,7 +12,6 @@ public class CodesphereConfig private constructor(builder: Builder) {
     public val logger: CodesphereLogger = builder.logger
     public val debug: Boolean = builder.debug
     public val collectDeviceId: Boolean = builder.collectDeviceId
-    public val analyticsEnabledByDefault: Boolean = builder.analyticsEnabledByDefault
     public val linkSchemes: Set<String> = builder.linkSchemes.toSet()
     public val openWebLinksInBrowser: Boolean = builder.openWebLinksInBrowser
     public val onOpenLink: ((activity: Activity, link: String) -> Boolean)? = builder.onOpenLink
@@ -28,7 +27,6 @@ public class CodesphereConfig private constructor(builder: Builder) {
         public var logger: CodesphereLogger = CodesphereLogger.Silent
         public var debug: Boolean = false
         public var collectDeviceId: Boolean = true
-        public var analyticsEnabledByDefault: Boolean = true
         public var linkSchemes: Set<String> = emptySet()
         public var openWebLinksInBrowser: Boolean = false
         public var onOpenLink: ((activity: Activity, link: String) -> Boolean)? = null

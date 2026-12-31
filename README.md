@@ -1,18 +1,18 @@
 # Codesphere Android SDK
 
 One library every Codesphere app adds in a few lines. It talks to the Codesphere Console so that no app
-rewrites headers, retries, launch handling, update prompts, accounts, push or analytics again.
+rewrites headers, retries, launch handling, update prompts, accounts or push again.
 
 **To use the SDK in an app, read [SETUP.md](SETUP.md).** It is the complete guide: what the SDK provides,
 how to add it, how each feature works, and every method. This page is about working on the SDK itself.
 
 | Artifact | What it holds |
 | --- | --- |
-| `store.codespherestudio:codesphere-core` | No UI, no Firebase. API client, launch payload, update policy, analytics, accounts, in-app notification list, promotions and more apps. |
+| `store.codespherestudio:codesphere-core` | No UI, no Firebase. API client, launch payload, update policy, accounts, in-app notification list, promotions and more apps. |
 | `store.codespherestudio:codesphere-push` | Optional. Firebase Cloud Messaging: token sync, topics, notifications, tap reporting, `POST_NOTIFICATIONS`. |
 | `store.codespherestudio:codesphere-ui` | Optional. Jetpack Compose + Material 3 pieces built on `core`, themed by your `MaterialTheme`. |
 
-Latest release: **0.4.0**. See [CHANGELOG.md](CHANGELOG.md) (0.1.0 apps: read its migration section).
+Latest release: **0.5.0**. See [CHANGELOG.md](CHANGELOG.md) (0.1.0 apps: read its migration section).
 The API it wraps is documented in the console repo (`docs/API.md`).
 
 ## Compatibility

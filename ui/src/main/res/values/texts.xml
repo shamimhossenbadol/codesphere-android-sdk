@@ -5,8 +5,8 @@
         <item>নতুন সংস্করণ এসেছে</item>
     </string-array>
     <string-array name="cs_update_soft_body">
-        <item>Update to get the latest features and fixes.</item>
-        <item>নতুন ফিচার ও উন্নতি পেতে অ্যাপটি আপডেট করুন।</item>
+        <item>This version brings new features and improvements. Update now for a better experience. Your data stays safe.</item>
+        <item>নতুন ফিচার ও উন্নতি যোগ হয়েছে। আরও ভালো অভিজ্ঞতার জন্য এখনই আপডেট করুন। আপনার সব তথ্য ঠিক থাকবে।</item>
     </string-array>
     <string-array name="cs_update_force_title">
         <item>Update required</item>
@@ -64,13 +64,25 @@
         <item>More apps</item>
         <item>আরও অ্যাপ</item>
     </string-array>
-    <string-array name="cs_more_apps_get">
-        <item>Get</item>
-        <item>নিন</item>
+    <string-array name="cs_email">
+        <item>Email</item>
+        <item>ইমেইল</item>
     </string-array>
-    <string-array name="cs_more_apps_open">
-        <item>Open</item>
-        <item>খুলুন</item>
+    <string-array name="cs_password">
+        <item>Password</item>
+        <item>পাসওয়ার্ড</item>
+    </string-array>
+    <string-array name="cs_password_show">
+        <item>Show password</item>
+        <item>পাসওয়ার্ড দেখুন</item>
+    </string-array>
+    <string-array name="cs_password_hide">
+        <item>Hide password</item>
+        <item>পাসওয়ার্ড লুকান</item>
+    </string-array>
+    <string-array name="cs_field_clear">
+        <item>Clear</item>
+        <item>মুছুন</item>
     </string-array>
     <string-array name="cs_field_optional">
         <item>(optional)</item>

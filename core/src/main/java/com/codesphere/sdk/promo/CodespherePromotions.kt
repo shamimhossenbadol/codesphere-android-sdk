@@ -1,7 +1,7 @@
 package com.codesphere.sdk.promo
 
 import android.content.Context
-import com.codesphere.sdk.internal.AnalyticsQueue
+import com.codesphere.sdk.internal.EngagementQueue
 import com.codesphere.sdk.internal.KeyValueStore
 import com.codesphere.sdk.internal.StoreLinks
 import com.codesphere.sdk.launch.LaunchPayload
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 public class CodespherePromotions internal constructor(
-    private val queue: AnalyticsQueue,
+    private val queue: EngagementQueue,
     private val prefs: KeyValueStore,
     private val links: StoreLinks,
     launchState: StateFlow<LaunchState>,

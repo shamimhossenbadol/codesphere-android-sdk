@@ -3,6 +3,8 @@
 package com.codesphere.sdk.push
 
 import android.app.Activity
+import android.app.Application
+import android.os.Bundle
 import com.codesphere.sdk.CodesphereExtension
 import com.codesphere.sdk.CodesphereHost
 import com.codesphere.sdk.CodesphereLogger
@@ -52,8 +54,25 @@ internal class PushRuntime(
         onOpened = host::onPushOpened,
     )
 
+    private val earlyOpens = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+            if (activity is PushOpenActivity) return
+            val intent = activity.intent ?: return
+            runCatching { opens.countEarly { intent.getStringExtra(it) } }
+                .onFailure { host.logger.log(CodesphereLogger.Level.WARN, "push open not read", it) }
+        }
+
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+
     fun start() {
         if (!controller.available) return
+        (host.context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(earlyOpens)
         host.scope.launch(host.serial) {
             secret
             runCatching { poster.ensureChannel() }

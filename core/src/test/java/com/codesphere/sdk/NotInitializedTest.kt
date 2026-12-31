@@ -16,9 +16,6 @@ class NotInitializedTest {
     @Test
     fun `every entry point is a safe no-op before init`() = runTest {
         assertFalse(Codesphere.isInitialized)
-        assertFalse(Codesphere.track("book_open"))
-        Codesphere.analyticsEnabled = false
-        assertFalse(Codesphere.analyticsEnabled)
         Codesphere.refresh()
         assertEquals("", Codesphere.installId())
         assertEquals(UpdatePolicy.None, Codesphere.update.value)

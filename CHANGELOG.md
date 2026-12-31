@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 (2027-01-01)
+
+- Breaking: usage events are gone. `Codesphere.track`, `analyticsEnabled` and `analyticsEnabledByDefault` are
+  removed, and `prompts.showDonation()` takes no source. The SDK reports only visits (start and length),
+  notification reads and taps, promotion views and closes, and the device details in the Data safety table.
+  Events still waiting on the phone from an older version are dropped.
+- `EmailField()` and `PasswordField()`: login fields with an icon, a clear button, show or hide password and
+  autofill. `SignupFields` has the same look, with an icon per field and a clear button.
+- The soft update dialog shows the app's own icon on a coloured header and has a longer default text.
+  Apps that pass `softBody` keep theirs.
+- Breaking: `MoreAppsRow()` and `MoreAppsList()` are removed; use `MoreAppsGrid()`. `MoreAppsTexts` keeps only
+  `title`, since the grid has no Get or Open button.
+- A tap on a push that starts the app is counted before the launch request is built, so the open arrives
+  with that launch instead of the next one.
+
 ## 0.4.0 (2026-12-24)
 
 - Review prompt: automatic in every app that uses `UpdateGate`, until the user opens the store.

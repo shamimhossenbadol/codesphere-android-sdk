@@ -83,6 +83,21 @@ class PushTest {
     }
 
     @Test
+    fun `a tap counted when the activity is created is reported once and still opens its link`() {
+        val opened = mutableListOf<Long>()
+        val opens = PushOpens(MemoryPrefs(), { "s" }, { _, _ -> true }, onOpened = { opened += it })
+        val extras = mapOf("notification_id" to "32", "google.message_id" to "0:1", "from" to "1234")
+        val tap = PushOpen("0:1", 32, null)
+
+        opens.countEarly { extras[it] }
+        assertEquals(listOf(32L), opened)
+        assertTrue(opens.claim(tap))
+        opens.countEarly { extras[it] }
+        assertFalse(opens.claim(tap))
+        assertEquals(listOf(32L), opened)
+    }
+
+    @Test
     fun `the launch carries token and permission, and a confirmed state sends nothing more`() = runTest {
         val fresh = controller(FakePlatform(), known = false)
         fresh.refreshToken()

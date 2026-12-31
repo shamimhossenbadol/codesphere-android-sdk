@@ -9,7 +9,7 @@ import java.util.UUID
 
 internal class SessionTracker(
     private val prefs: KeyValueStore,
-    private val queue: AnalyticsQueue,
+    private val queue: EngagementQueue,
     private val scope: CoroutineScope,
     private val now: () -> Long,
     private val isEnabled: () -> Boolean,

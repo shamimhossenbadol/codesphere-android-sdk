@@ -1,8 +1,7 @@
 package com.codesphere.sdk
 
 import android.app.Activity
-import com.codesphere.sdk.internal.AnalyticsQueue
-import com.codesphere.sdk.internal.Iso8601
+import com.codesphere.sdk.internal.EngagementQueue
 import com.codesphere.sdk.internal.KeyValueStore
 import com.codesphere.sdk.internal.LinkOpener
 import com.codesphere.sdk.internal.LaunchController
@@ -56,7 +55,6 @@ class PromotionTest {
     @After
     fun tearDown() = server.close()
 
-    private val now = Iso8601.parse("2026-12-07T10:00:00.000Z")!!
     private var ids = 0
 
     private fun promo(id: Long) =
@@ -67,7 +65,7 @@ class PromotionTest {
 
     private inner class Harness(scope: TestScope, cached: String? = null) {
         val prefs = MemoryPrefs()
-        val queue = AnalyticsQueue(MemoryStore(), scope.backgroundScope, { now }, CodesphereLogger.Silent, {
+        val queue = EngagementQueue(MemoryStore(), scope.backgroundScope, CodesphereLogger.Silent, {
             "00000000-0000-4000-8000-%012d".format(++ids)
         })
         val launch = LaunchController(
